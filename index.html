@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EagleViewFX</title>
+<meta name="description" content="EagleViewFX. Market pulse and currency pairs, at a glance.">
+<meta name="theme-color" content="#0b1220">
+<script>try{var t=localStorage.getItem("evfx-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EagleViewFX">
+<meta property="og:title" content="EagleViewFX">
+<meta property="og:description" content="Market pulse and currency pairs, at a glance.">
+<meta property="og:image" content="https://eagleviewfx.vercel.app/icons/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EagleViewFX">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#f4f1ea;--surface:#fffdf8;--ink:#101828;--muted:#667085;--line:#e4ddcd;--navy:#0b1220;--gold:#b98a2f;--up:#0e7c61;--down:#c0392b;--chip:#ece5d3}
+html[data-theme="dark"]{--bg:#070b14;--surface:#0e1626;--ink:#f2f4f7;--muted:#98a2b3;--line:#1d2942;--chip:#16223a;--up:#2ebd85;--down:#f6465d}
+@media(prefers-color-scheme:dark){html:not([data-theme]){--bg:#070b14;--surface:#0e1626;--ink:#f2f4f7;--muted:#98a2b3;--line:#1d2942;--chip:#16223a;--up:#2ebd85;--down:#f6465d}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 26px) 18px calc(env(safe-area-inset-bottom,0px) + 34px)}
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:34px;font-weight:600;letter-spacing:-.02em}
+h1 span{color:var(--gold)}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.tools{display:flex;gap:8px}
+button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.iconbtn{width:40px;height:40px;font-size:17px;display:grid;place-items:center}
+.iconbtn:active{transform:scale(.96)}
+.updated{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;margin:14px 0 4px}
+.updated .dot{width:7px;height:7px;border-radius:50%;background:var(--up)}
+.updated .dot.stale{background:var(--gold)}
+h2{font-family:Georgia,serif;font-size:20px;font-weight:600;margin:24px 0 12px}
+.pulse{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.pulse{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;width:100%}
+.card .name{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.card .price{font-size:23px;font-weight:650;letter-spacing:-.02em;margin:5px 0 1px;font-variant-numeric:tabular-nums}
+.chg{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}
+.card svg{display:block;width:100%;height:34px;margin-top:9px}
+.controls{display:flex;gap:8px;margin-bottom:10px}
+.controls input{flex:1;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:10px 16px;outline:none;min-width:0}
+.controls input:focus{border-color:var(--gold)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{padding:8px 13px;font-size:13px;font-weight:600;white-space:nowrap;background:transparent}
+.chip[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+html[data-theme="dark"] .chip[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#0b1220}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.row{display:flex;align-items:center;gap:13px;width:100%;padding:14px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left}
+.row:last-child{border-bottom:0}
+.row:active{background:var(--chip)}
+.flags{position:relative;width:46px;height:34px;flex:none}
+.flags i{position:absolute;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:19px;font-style:normal;background:var(--chip);border:2px solid var(--surface);overflow:hidden}
+.flags i:first-child{left:0;bottom:0;z-index:1}
+.flags i:last-child{right:0;top:0}
+.row .pair{font-weight:650;letter-spacing:.01em}
+.row .full{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.row .right{margin-left:auto;text-align:right}
+.row .price{font-weight:650;font-size:17px;font-variant-numeric:tabular-nums}
+.row .chg{font-size:12.5px}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+footer{margin-top:30px;color:var(--muted);font-size:12px;text-align:center;line-height:1.7}
+dialog{border:0;padding:0;background:transparent;max-width:min(520px,94vw);width:100%}
+dialog::backdrop{background:rgba(4,8,18,.55)}
+.sheet{background:var(--surface);color:var(--ink);border-radius:22px;padding:22px;border:1px solid var(--line)}
+.sheet h3{font-family:Georgia,serif;font-size:26px;font-weight:600}
+.sheet .full{color:var(--muted);font-size:13.5px}
+.sheet .big{font-size:36px;font-weight:650;letter-spacing:-.02em;margin:12px 0 2px;font-variant-numeric:tabular-nums}
+.sheet svg{width:100%;height:90px;display:block;margin:14px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.stat{background:var(--chip);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.stat span{font-weight:650;font-variant-numeric:tabular-nums}
+.close{width:100%;padding:12px;margin-top:18px;font-weight:650}
+.spin{animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="mast">
+    <div>
+      <h1>EagleView<span>FX</span></h1>
+      <p class="sub">Market pulse and currency pairs</p>
+    </div>
+    <div class="tools">
+      <button class="iconbtn" id="share" aria-label="Share">&#8599;</button>
+      <button class="iconbtn" id="theme" aria-label="Dark or light mode">&#9684;</button>
+      <button class="iconbtn" id="refresh" aria-label="Refresh">&#8635;</button>
+    </div>
+  </header>
+  <p class="updated"><span class="dot" id="dot"></span><span id="updated">Loading market data</span></p>
+
+  <h2>Market pulse</h2>
+  <section class="pulse" id="pulse" aria-label="Market pulse"></section>
+
+  <h2>Currency pairs</h2>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search pairs" autocomplete="off" aria-label="Search pairs">
+  </div>
+  <div class="chips" id="sorts" role="group" aria-label="Sort pairs">
+    <button class="chip" data-sort="watch" aria-pressed="true">Watchlist</button>
+    <button class="chip" data-sort="gainers" aria-pressed="false">Gainers</button>
+    <button class="chip" data-sort="losers" aria-pressed="false">Losers</button>
+    <button class="chip" data-sort="name" aria-pressed="false">A to Z</button>
+  </div>
+  <section class="list" id="fx" aria-label="Currency pairs" style="margin-top:10px"></section>
+
+  <footer>
+    Market data delayed. Not financial advice.<br>
+    Version 1.0.0
+  </footer>
+</main>
+
+<dialog id="detail"><div class="sheet" id="sheet"></div></dialog>
+
+<script>
+const PULSE=[
+ ["SPX","S&P 500","US large cap index",2],["NDX","Nasdaq","US tech index",2],
+ ["BTC","Bitcoin","BTC / USD",0],["DXY","Dollar Index","US dollar basket",2],
+ ["WTI","WTI Crude","Oil, USD per barrel",2],["GOLD","Gold","USD per ounce",2]];
+const FX=[
+ ["AUDJPY","Australian Dollar / Japanese Yen","\u{1F1E6}\u{1F1FA}","\u{1F1EF}\u{1F1F5}",3],
+ ["AUDUSD","Australian Dollar / U.S. Dollar","\u{1F1E6}\u{1F1FA}","\u{1F1FA}\u{1F1F8}",5],
+ ["EURGBP","Euro / British Pound","\u{1F1EA}\u{1F1FA}","\u{1F1EC}\u{1F1E7}",5],
+ ["EURJPY","Euro / Japanese Yen","\u{1F1EA}\u{1F1FA}","\u{1F1EF}\u{1F1F5}",3],
+ ["GBPJPY","British Pound / Japanese Yen","\u{1F1EC}\u{1F1E7}","\u{1F1EF}\u{1F1F5}",3],
+ ["GBPUSD","British Pound / U.S. Dollar","\u{1F1EC}\u{1F1E7}","\u{1F1FA}\u{1F1F8}",5],
+ ["USDJPY","U.S. Dollar / Japanese Yen","\u{1F1FA}\u{1F1F8}","\u{1F1EF}\u{1F1F5}",3],
+ ["EURUSD","Euro / U.S. Dollar","\u{1F1EA}\u{1F1FA}","\u{1F1FA}\u{1F1F8}",5],
+ ["USDCAD","U.S. Dollar / Canadian Dollar","\u{1F1FA}\u{1F1F8}","\u{1F1E8}\u{1F1E6}",5]];
+let quotes={},sortMode="watch",query="";
+const $=id=>document.getElementById(id);
+const fmt=(v,d)=>v==null?"—":v.toLocaleString("en-GB",{minimumFractionDigits:d,maximumFractionDigits:d});
+const sign=v=>(v>0?"+":"")+v;
+function chgHtml(q,d){if(!q)return '<span class="chg">—</span>';
+ const c=q.changePct>=0?"up":"down";
+ return `<span class="chg ${c}">${sign(fmt(q.change,d))} &nbsp;${sign(q.changePct.toFixed(2))}%</span>`}
+function spark(q,w,h){if(!q||!q.spark||q.spark.length<2)return "";
+ const a=q.spark,mn=Math.min(...a,q.prev),mx=Math.max(...a,q.prev),rg=(mx-mn)||1;
+ const pts=a.map((v,i)=>`${(i/(a.length-1)*w).toFixed(1)},${(h-3-(v-mn)/rg*(h-6)).toFixed(1)}`).join(" ");
+ const py=(h-3-(q.prev-mn)/rg*(h-6)).toFixed(1);
+ const col=q.changePct>=0?"var(--up)":"var(--down)";
+ return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${py}" y2="${py}" stroke="var(--line)" stroke-dasharray="3 3"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
+function render(){
+ $("pulse").innerHTML=PULSE.map(([k,name,,d])=>{const q=quotes[k];
+  return `<button class="card" data-key="${k}"><span class="name">${name}</span><div class="price">${q?fmt(q.price,d):"—"}</div>${chgHtml(q,d)}${spark(q,200,34)}</button>`}).join("");
+ let rows=FX.filter(([k,full])=>(k+" "+full).toLowerCase().includes(query));
+ if(sortMode==="gainers")rows=[...rows].sort((a,b)=>(quotes[b[0]]?.changePct??-99)-(quotes[a[0]]?.changePct??-99));
+ if(sortMode==="losers")rows=[...rows].sort((a,b)=>(quotes[a[0]]?.changePct??99)-(quotes[b[0]]?.changePct??99));
+ if(sortMode==="name")rows=[...rows].sort((a,b)=>a[0].localeCompare(b[0]));
+ $("fx").innerHTML=rows.length?rows.map(([k,full,f1,f2,d])=>{const q=quotes[k];
+  return `<button class="row" data-key="${k}"><span class="flags"><i>${f1}</i><i>${f2}</i></span><span><span class="pair">${k}</span><div class="full">${full}</div></span><span class="right"><div class="price">${q?fmt(q.price,d):"—"}</div>${chgHtml(q,d)}</span></button>`}).join("")
+  :'<p class="empty">No pair matches.</p>';
+ document.querySelectorAll("[data-key]").forEach(el=>el.onclick=()=>detail(el.dataset.key));
+}
+function detail(k){
+ const meta=[...PULSE.map(p=>[p[0],p[1],p[2],p[3]]),...FX.map(f=>[f[0],f[0],f[1],f[4]])].find(m=>m[0]===k);
+ const q=quotes[k];if(!meta||!q)return;
+ const d=meta[3];
+ $("sheet").innerHTML=`<h3>${meta[1]}</h3><p class="full">${meta[2]}</p>
+ <div class="big">${fmt(q.price,d)}</div>${chgHtml(q,d)}${spark(q,440,90)}
+ <div class="stats">
+  <div class="stat"><b>Day high</b><span>${fmt(q.high,d)}</span></div>
+  <div class="stat"><b>Day low</b><span>${fmt(q.low,d)}</span></div>
+  <div class="stat"><b>Prev close</b><span>${fmt(q.prev,d)}</span></div>
+ </div>
+ <button class="close" onclick="document.getElementById('detail').close()">Close</button>`;
+ $("detail").showModal();
+}
+async function load(manual){
+ const btn=$("refresh");btn.classList.add("spin");
+ try{
+  const r=await fetch("/api/quotes",{cache:"no-store"});
+  if(!r.ok)throw new Error(r.status);
+  const data=await r.json();
+  quotes=data.quotes;
+  try{localStorage.setItem("evfx-cache",JSON.stringify(data))}catch(e){}
+  const t=new Date(data.updated*1000);
+  $("updated").textContent="Updated "+t.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})+" Lagos";
+  $("dot").className="dot";
+ }catch(e){
+  $("dot").className="dot stale";
+  $("updated").textContent=Object.keys(quotes).length?"Offline, showing last saved prices":"Market data unavailable, pull refresh to retry";
+ }
+ btn.classList.remove("spin");render();
+}
+try{const c=JSON.parse(localStorage.getItem("evfx-cache"));if(c&&c.quotes){quotes=c.quotes;
+ $("updated").textContent="Saved prices, refreshing";}}catch(e){}
+render();load();
+setInterval(()=>{if(document.visibilityState==="visible")load()},60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
+$("refresh").onclick=()=>load(true);
+$("q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();render()});
+$("sorts").addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;
+ sortMode=b.dataset.sort;document.querySelectorAll("#sorts .chip").forEach(c=>c.setAttribute("aria-pressed",c===b));render()});
+$("theme").onclick=()=>{const cur=document.documentElement.getAttribute("data-theme")||
+ (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+ const next=cur==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",next);
+ try{localStorage.setItem("evfx-theme",next)}catch(e){}};
+$("share").onclick=async()=>{const data={title:"EagleViewFX",text:"EagleViewFX, market pulse and currency pairs",url:location.href};
+ if(navigator.share){try{await navigator.share(data)}catch(e){}}
+ else{try{await navigator.clipboard.writeText(location.href);$("updated").textContent="Link copied"}catch(e){}}};
+$("detail").addEventListener("click",e=>{if(e.target.id==="detail")e.target.close()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
