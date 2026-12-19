@@ -1,0 +1,32 @@
+name: Replace with clone
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract clone package to repository root
+        run: |
+          set -eux
+          mkdir -p /tmp/clone
+          unzip -q eagleviewfx-clone.zip -d /tmp/clone
+          ls -la /tmp/clone
+          ls -la /tmp/clone/eagleviewfx-clone
+          test -f /tmp/clone/eagleviewfx-clone/package.json
+          cat /tmp/clone/eagleviewfx-clone/package.json
+          cp .github/workflows/replace-clone.yml /tmp/replace-clone.yml
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/clone/eagleviewfx-clone/. .
+          rm -rf .github
+          mkdir -p .github/workflows
+          cp /tmp/replace-clone.yml .github/workflows/replace-clone.yml
+          ls -la
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "EagleViewFX 3.0.0: replace with Next.js clone"
+          git push
