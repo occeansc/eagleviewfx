@@ -2,7 +2,7 @@
   "id": "./",
   "name": "EagleViewFX",
   "short_name": "EagleViewFX",
-  "description": "Market pulse and currency pairs, at a glance.",
+  "description": "Market pulse, currency pairs, strength, heatmap and screener, at a glance.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,8 +11,23 @@
   "theme_color": "#0b1220",
   "lang": "en",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
