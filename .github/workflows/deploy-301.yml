@@ -10,24 +10,40 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Inspect 3.0.1 package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test, build and commit EagleViewFX 3.0.1
         run: |
           set -euo pipefail
           rm -rf /tmp/pkg && mkdir -p /tmp/pkg
           unzip -q EagleViewFX_3.0.1.zip -d /tmp/pkg
-          find /tmp/pkg -maxdepth 3 -print
-          echo "===== NOTES.md ====="
-          find /tmp/pkg -name NOTES.md -exec cat {} \;
-          echo "===== bundle ====="
-          BUNDLE=$(find /tmp/pkg -name '*.bundle' | head -1)
-          echo "$BUNDLE"
-          git bundle verify "$BUNDLE" || true
-          git bundle list-heads "$BUNDLE"
-          git fetch "$BUNDLE" 'refs/heads/*:refs/bundle/*' || true
-          git log --oneline --all --decorate -20
-          echo "===== patch stat ====="
-          PATCH=$(find /tmp/pkg -name '*.patch' | head -1)
-          echo "$PATCH"
-          git apply --stat "$PATCH" || true
-          echo "===== source package.json ====="
-          find /tmp/pkg -maxdepth 4 -name package.json -exec grep -H -E '"name"|"version"' {} \;
+          PKGJSON=$(find /tmp/pkg -maxdepth 4 -name package.json | head -1)
+          ROOT=$(dirname "$PKGJSON")
+          echo "Package root: $ROOT"
+          ls -la "$ROOT"
+          grep -E '"version"[[:space:]]*:[[:space:]]*"3\.0\.1"' "$ROOT/package.json"
+          rm -rf "$ROOT/.git" "$ROOT/node_modules" "$ROOT/.next"
+          cd "$ROOT"
+          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          npm run test --if-present
+          npm run build
+          rm -rf node_modules .next
+          cd "$GITHUB_WORKSPACE"
+          cp .github/workflows/sync-fx.yml /tmp/sync-fx.yml.bak || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$ROOT"/. .
+          rm -rf node_modules .next __MACOSX EagleViewFX_3.0.1.zip .github/workflows/deploy-301.yml
+          rm -f .env .env.local
+          if [ ! -f .github/workflows/sync-fx.yml ] && [ -f /tmp/sync-fx.yml.bak ]; then
+            mkdir -p .github/workflows
+            cp /tmp/sync-fx.yml.bak .github/workflows/sync-fx.yml
+          fi
+          grep -E '"version"[[:space:]]*:[[:space:]]*"3\.0\.1"' package.json
+          ls -la
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "EagleViewFX 3.0.1"
+          git push
