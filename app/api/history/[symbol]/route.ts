@@ -41,7 +41,10 @@ async function fetchChart(symbol: string, range: HistoryRange): Promise<HistoryP
       let offset = 0
       for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
       const parsed = parseYahooChart(JSON.parse(new TextDecoder().decode(bytes)), yahoo, range)
-      if (parsed) return parsed
+      // Yahoo names pairs EURUSD=X; the app's contract is the requested
+      // symbol (EURUSD). Returning the provider name made ShareSheet reject
+      // valid history for every pair and period as 'Invalid history'.
+      if (parsed) return { ...parsed, symbol }
     } catch {
       // Provider errors are deliberately isolated from ticker info and never
       // replaced with generated prices or an unrelated instrument.

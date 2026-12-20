@@ -1,6 +1,6 @@
 # EagleViewFX
 
-Version 3.0.1. Forex companion to EagleView: same layout family, its own midnight-and-gold look.
+Version 3.0.2. Forex companion to EagleView: same layout family, its own midnight-and-gold look.
 
 **Tabs:** Dashboard, Heatmap, Screener, Sessions, Watchlist.
 **Market Pulse:** S&P 500, Nasdaq, BTC, DXY, WTI, Gold.

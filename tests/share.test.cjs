@@ -93,7 +93,7 @@ test('real GET fixed-host fetch, redirect denial, coalescing, warm cache and 502
     const { GET } = route()
     const [a, b] = await Promise.all([GET(...request()), GET(...request())])
     assert.equal(a.status, 200); assert.equal(b.status, 200); assert.equal(calls, 1)
-    assert.equal((await a.json()).price, 12)
+    const body = await a.json(); assert.equal(body.price, 12); assert.equal(body.symbol, 'EURUSD') // requested symbol, not Yahoo EURUSD=X
     const cached = await GET(...request()); assert.equal(cached.headers.get('X-Cache'), 'HIT'); assert.equal(calls, 1)
     global.fetch = async () => new Response('unavailable', { status: 429 })
     const failed = await GET(...request('GBPUSD')); assert.equal(failed.status, 502); assert.equal(failed.headers.get('Cache-Control'), 'no-store')
