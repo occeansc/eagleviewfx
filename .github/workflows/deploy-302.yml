@@ -1,0 +1,31 @@
+name: Deploy EagleViewFX 3.0.2
+on:
+  push:
+    branches: [main]
+    paths: ['eagleviewfx-3.0.2-changed.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Inspect package
+        run: |
+          ls -lh eagleviewfx-3.0.2-changed.zip
+          unzip -l eagleviewfx-3.0.2-changed.zip
+          rm -rf /tmp/pkg && mkdir -p /tmp/pkg
+          unzip -q eagleviewfx-3.0.2-changed.zip -d /tmp/pkg
+          echo '--- FILES ---'
+          find /tmp/pkg -type f | sort
+          echo '--- NOTES ---'
+          find /tmp/pkg -maxdepth 4 -type f \( -iname '*notes*' -o -iname 'readme*' -o -iname '*.md' -o -iname '*.txt' \) | sort | while read f; do echo "===== $f"; head -c 8000 "$f"; echo; done
+          echo '--- PATCHES ---'
+          find /tmp/pkg -type f -name '*.patch' | sort | while read f; do echo "===== $f"; git apply --stat "$f" || true; head -n 80 "$f"; done
+          echo '--- BUNDLES ---'
+          find /tmp/pkg -type f -name '*.bundle' | sort | while read f; do echo "===== $f"; git bundle list-heads "$f" || true; done
+          echo '--- VERSIONS ---'
+          grep -RInE '3\.0\.[12]' /tmp/pkg --exclude=package-lock.json --exclude='*.patch' --exclude='*.bundle' | head -n 120 || true
