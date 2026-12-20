@@ -1,10 +1,10 @@
 'use client'
 
 import {
-  Sector, Period, ScorecardLevel, SectorSnapshot,
-  getPeriodValue, getRankChange, getBreadth, formatStreak,
+  Sector, Period, SectorSnapshot,
+  getPeriodValue, getRankChange, getCrosses, formatStreak, formatPct, formatSigned,
 } from '@/lib/types'
-import { ZapIcon, AwardIcon, FlameIcon, TrendingUpIcon, TrendingDownIcon } from './Icons'
+import { ZapIcon, FlameIcon, TrendingUpIcon, TrendingDownIcon } from './Icons'
 import Sparkline from './Sparkline'
 
 interface Props {
@@ -13,18 +13,17 @@ interface Props {
   period:      Period
   isHot:       boolean
   delay:       number
-  scorecard:   ScorecardLevel
   snapshots:   SectorSnapshot[]
   onClick:     () => void
 }
 
 export default function SectorCard({
   sector, rank, period, isHot, delay,
-  scorecard, snapshots, onClick,
+  snapshots, onClick,
 }: Props) {
   const value      = getPeriodValue(sector, period)
   const rankChange = getRankChange(sector, period)
-  const breadth    = getBreadth(sector, period)
+  const { best, worst } = getCrosses(sector, period)
   const positive   = value !== null && value >= 0
   const negative   = value !== null && value < 0
   const isRising   = rankChange !== null && rankChange >= 5
@@ -35,14 +34,14 @@ export default function SectorCard({
   const glowRgb     = positive ? '16,185,129' : negative ? '244,63,94' : '148,163,184'
   const borderHover = positive ? 'hover:border-emerald-200/60' : negative ? 'hover:border-rose-200/60' : ''
 
-  // Subtle performance tint — magnitude-aware, capped low so 22 cards stay clean
+  // Subtle performance tint — magnitude-aware, capped low so six cards stay clean
   const tintAlpha = value === null ? 0 : Math.min(0.04 + Math.abs(value) / 100 * 0.07, 0.10)
   const tintColor = positive ? `rgba(16,185,129,${tintAlpha})` : negative ? `rgba(244,63,94,${tintAlpha})` : 'transparent'
 
   return (
     <button
       onClick={onClick}
-      className={`sector-card ${positive ? 'positive' : negative ? 'negative' : ''} card-appear group relative rounded-[22px] text-left w-full flex flex-col items-stretch outline-none overflow-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 ${borderHover}`}
+      className={`sector-card ${positive ? 'positive' : negative ? 'negative' : ''} card-appear group relative rounded-[22px] text-left w-full flex flex-col items-stretch outline-none overflow-hidden focus-visible:ring-2 focus-visible:ring-gold-400 ${borderHover}`}
       style={{ animationDelay: `${delay}ms` }}
     >
       {/* Hover glow — radial gradient, bottom-right */}
@@ -104,32 +103,14 @@ export default function SectorCard({
             </span>
           )}
 
-          {/* Right side: scorecard + streak */}
-          <div className="ml-auto flex items-center gap-1.5">
-            {scorecard === 'gold' && (
-              <span className="flex items-center gap-0.5 text-[9px] font-bold scorecard-gold border border-amber-200/50 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-500/10 px-1.5 py-0.5 rounded-full">
-                <AwardIcon size={8} className="text-amber-500" /> GOLD
-              </span>
-            )}
-            {scorecard === 'silver' && (
-              <span className="flex items-center gap-0.5 text-[9px] font-bold scorecard-silver bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/20 px-1.5 py-0.5 rounded-full">
-                <AwardIcon size={8} /> SLV
-              </span>
-            )}
-            {scorecard === 'bronze' && (
-              <span className="flex items-center gap-0.5 text-[9px] font-bold scorecard-bronze bg-orange-50/60 dark:bg-orange-500/10 border border-orange-200/50 dark:border-orange-500/25 px-1.5 py-0.5 rounded-full">
-                <AwardIcon size={8} className="text-orange-400/80" /> BRZ
-              </span>
-            )}
-            {streak >= 5 && !scorecard && (
-              <span className="flex items-center gap-[2px] text-[9px] font-bold text-orange-500/80">
-                <ZapIcon size={10} /> {formatStreak(streak)}
-              </span>
-            )}
-          </div>
+          {streak >= 5 && (
+            <span className="ml-auto flex items-center gap-[2px] text-[9px] font-bold text-orange-500/80">
+              <ZapIcon size={10} /> {formatStreak(streak)}
+            </span>
+          )}
         </div>
 
-        {/* Sector name */}
+        {/* Currency */}
         <p className="font-bold text-slate-800 dark:text-slate-200 text-[14px] leading-snug tracking-tight mb-2">
           {sector.name}
         </p>
@@ -140,7 +121,7 @@ export default function SectorCard({
             {value !== null ? (
               <>
                 {positive ? '↑' : negative ? '↓' : ''}
-                {value !== null ? Math.abs(value).toFixed(1) + '%' : ''}
+                {formatPct(value).replace(/^[+\u2212-]/, '')}
               </>
             ) : (
               <span className="text-slate-300 dark:text-slate-600 text-sm font-medium">No data</span>
@@ -156,35 +137,22 @@ export default function SectorCard({
 
       {/* ── Footer canvas ─────────────────────────── */}
       <div className="px-4 pt-3 pb-3.5 border-t border-slate-100/80 dark:border-white/10 relative z-10">
-        {breadth !== null && (
-          <div className="mb-2.5">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[9px] uppercase font-bold tracking-[0.09em] text-slate-400 dark:text-slate-500">Breadth</span>
-              <span className={`text-[11px] font-mono font-bold tabular-nums ${
-                breadth >= 60 ? 'text-emerald-600 dark:text-emerald-400' : breadth >= 40 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500 dark:text-rose-400'
-              }`}>{breadth}%</span>
-            </div>
-            <div className="h-1.5 bg-slate-100 dark:bg-white/10 rounded-full breadth-track overflow-hidden">
-              <div
-                className={`breadth-bar h-full rounded-full ${
-                  breadth >= 60 ? 'bg-gradient-to-r from-emerald-400 to-emerald-500'
-                  : breadth >= 40 ? 'bg-gradient-to-r from-amber-300 to-amber-500'
-                  : 'bg-gradient-to-r from-rose-400 to-rose-500'
-                }`}
-                style={{ width: `${breadth}%` }}
-              />
-            </div>
-          </div>
-        )}
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
-            {sector.stock_count ?? '—'} <span className="opacity-75 font-normal">pairs</span>
-          </span>
-          <span className={`text-[10px] tracking-wide font-bold uppercase opacity-50 group-hover:opacity-100 transition-opacity ${
-            positive ? 'text-emerald-600 dark:text-emerald-400' : negative ? 'text-rose-500 dark:text-rose-400' : 'text-slate-400 dark:text-slate-500'
-          }`}>
-            View →
-          </span>
+        <div className="space-y-1.5">
+          {[['Strongest', best], ['Weakest', worst !== null && worst?.pair === best?.pair ? null : worst]].map(([name, pick]) => {
+            const p = pick as typeof best
+            if (!p) return null
+            return (
+              <div key={name as string} className="flex items-center justify-between gap-2">
+                <span className="text-[9px] uppercase font-bold tracking-[0.09em] text-slate-400 dark:text-slate-500">
+                  {name as string} <span className="opacity-70">vs</span> {p.vs}
+                </span>
+                <span className={`text-[11px] font-mono font-bold tabular-nums ${
+                  p.pct > 0 ? 'text-emerald-600 dark:text-emerald-400' : p.pct < 0 ? 'text-rose-500 dark:text-rose-400' : 'text-slate-400 dark:text-slate-500'
+                }`}>{formatSigned(p.pct, Math.abs(p.pct) >= 10 ? 1 : 2, '%')}</span>
+              </div>
+            )
+          })}
+          {!best && <span className="text-[11px] text-slate-300 dark:text-slate-600">No data</span>}
         </div>
       </div>
     </button>

@@ -4,8 +4,9 @@ import { useEffect, useState, useMemo, useRef, useId, useCallback, type MouseEve
 import { usePathname, useRouter } from 'next/navigation'
 import {
   Sector, Benchmark, Period, SectorSnapshot,
-  getPeriodValue, getRankChange, PERIOD_LABELS, computeScorecard,
+  getPeriodValue, getRankChange, periodTone, PERIOD_LABELS,
 } from '@/lib/types'
+import { PAIRS } from '@/lib/fx-config'
 import { EagleIcon, FlameIcon, TrendingUpIcon, TrendingDownIcon } from './Icons'
 import SectorCard from './SectorCard'
 import BenchmarkBar from './BenchmarkBar'
@@ -72,8 +73,6 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
     window.dispatchEvent(new CustomEvent('eagleview-period-change', { detail: nextPeriod }))
   }
 
-  const spx = benchmarks.find(b => b.ticker === '^GSPC')
-
   const sorted = useMemo(() => {
     return [...sectors].sort((a, b) => {
       const av = getPeriodValue(a, period) ?? -Infinity
@@ -84,10 +83,7 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
 
   const positiveCount = sorted.filter(s => (getPeriodValue(s, period) ?? 0) > 0).length
   const negativeCount = sorted.filter(s => (getPeriodValue(s, period) ?? 0) < 0).length
-  const breadthSentiment =
-    positiveCount > negativeCount ? 'bull' :
-    negativeCount > positiveCount ? 'bear' :
-    'neutral'
+  const sentiment = periodTone(sectors, period)
 
   const lastUpdated = sectors.length > 0
     ? formatDashboardUpdated(
@@ -118,34 +114,31 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
     const rc       = getRankChange(s, period)
     return !isHot && !isRising && rc !== null && rc <= FALLING_THRESHOLD
   })
-  const anyGold   = displayed.some(s => computeScorecard(s, spx) === 'gold')
-  const anySilver = displayed.some(s => computeScorecard(s, spx) === 'silver')
-  const anyBronze = displayed.some(s => computeScorecard(s, spx) === 'bronze')
 
   const sectionTitle =
     filterMode === 'hot'     ? 'Hot Currencies' :
     filterMode === 'rising'  ? 'Rising Currencies' :
     filterMode === 'falling' ? 'Falling Currencies' :
-    'Sector Rankings'
+    'Currency Strength'
 
   const toggleFilter = (mode: FilterMode) => {
     setFilterMode(prev => (prev === mode ? 'all' : mode))
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 xl:px-8 py-6">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 xl:px-8 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-6">
 
       {/* ── Header ─────────────────────────────── */}
       <div className="dashboard-header-row flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 mb-1.5">
             <EagleIcon size={22} className="text-slate-800 dark:text-slate-200 shrink-0" />
-            <h1 className="landscape-title text-2xl font-bold text-slate-800 dark:text-slate-200 tracking-tight">EagleViewFX</h1>
+            <h1 className="landscape-title text-2xl font-bold text-slate-800 dark:text-slate-200 tracking-tight">EagleView<span className="bg-gradient-to-b from-gold-400 to-gold-600 bg-clip-text text-transparent">FX</span></h1>
           </div>
           <div className="tagline-block flex flex-col items-start gap-2 pl-0">
             <p className="text-xs text-slate-400 dark:text-slate-500">
-              {sorted.length} currencies · 9 pairs · {PERIOD_LABELS[period]}
-              {positiveCount > 0 && (
+              {sorted.length} currencies · {PAIRS.length} pairs · {PERIOD_LABELS[period]}
+              {positiveCount + negativeCount > 0 && (
                 <>
                   {' · '}
                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{positiveCount}↑</span>
@@ -156,7 +149,7 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
               {lastUpdated && <> · {lastUpdated.date} <span className="tabular-nums">{lastUpdated.time}</span></>}
             </p>
             <div className="flex w-full items-center justify-between gap-3">
-              <MarketRegime sectors={sectors} sentiment={breadthSentiment} />
+              <MarketRegime sectors={sectors} sentiment={sentiment} />
               <SignalGuideTrigger open={guideOpen} onOpen={openGuide} guideId={guideId} />
             </div>
           </div>
@@ -249,10 +242,13 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
       {sectors.length === 0 ? (
         <div className="text-center py-20">
           <EagleIcon size={48} className="mx-auto mb-4 text-slate-200 dark:text-slate-700" />
-          <p className="font-semibold text-slate-600 dark:text-slate-400 text-lg">No data yet</p>
-          <p className="text-sm mt-2 text-slate-400 dark:text-slate-500 max-w-xs mx-auto">
-            Trigger the GitHub Action to run the first data sync.
-          </p>
+          <p className="font-semibold text-slate-600 dark:text-slate-400 text-lg">Market data unavailable</p>
+          <button
+            onClick={() => router.refresh()}
+            className="mt-4 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-700 dark:hover:bg-slate-300 transition-colors"
+          >
+            Retry
+          </button>
         </div>
       ) : displayed.length === 0 ? (
         <div className="text-center py-16">
@@ -262,12 +258,12 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
           }
           <p className="font-semibold text-slate-600 dark:text-slate-400 text-base">
             {filterMode === 'falling'
-              ? `No currencies dropped ${Math.abs(FALLING_THRESHOLD)}+ ranks this sync`
-              : `No currencies rose ${RISING_THRESHOLD}+ ranks this sync`
+              ? `No currencies dropped ${Math.abs(FALLING_THRESHOLD)}+ ranks in this period`
+              : `No currencies rose ${RISING_THRESHOLD}+ ranks in this period`
             }
           </p>
           <p className="text-sm mt-1.5 text-slate-400 dark:text-slate-500">
-            Check back after the next sync, or view all currencies.
+            Try another period or show all currencies.
           </p>
           <button
             onClick={() => setFilterMode('all')}
@@ -277,7 +273,7 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           {displayed.map((sector, i) => {
             const overallRank = sorted.indexOf(sector) + 1
             return (
@@ -288,7 +284,6 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
                 period={period}
                 isHot={overallRank <= 2}
                 delay={i * 30}
-                scorecard={computeScorecard(sector, spx)}
                 snapshots={snapshots[sector.id] ?? []}
                 onClick={() => setSelected(sector)}
               />
@@ -297,7 +292,7 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
         </div>
       )}
 
-      <BadgeLegend showHot={anyHot} showRising={anyRising} showFalling={anyFalling} showGold={anyGold} showSilver={anySilver} showBronze={anyBronze} open={guideOpen} onOpen={openGuide} onClose={closeGuide} guideId={guideId} returnFocus={guideTrigger} />
+      <BadgeLegend showHot={anyHot} showRising={anyRising} showFalling={anyFalling} open={guideOpen} onOpen={openGuide} onClose={closeGuide} guideId={guideId} returnFocus={guideTrigger} />
 
       {/* ── Modal ───────────────────────────────── */}
       {selected && (

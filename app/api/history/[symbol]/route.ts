@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { RANGE_QUERY, isHistoryRange, isHistorySymbol, parseYahooChart } from '@/lib/history'
 import type { HistoryPayload, HistoryRange } from '@/lib/history'
+import { isPair, PULSE } from '@/lib/fx-config'
 
 const warm = new Map<string, { payload: HistoryPayload; at: number }>()
 const pending = new Map<string, Promise<HistoryPayload | null>>()
@@ -55,13 +56,13 @@ export async function GET(req: NextRequest, { params }: { params: { symbol: stri
   const symbol = typeof rawSymbol === 'string' && /^[A-Za-z0-9][A-Za-z0-9.\-]{0,11}$/.test(rawSymbol) ? rawSymbol.toUpperCase() : ''
   const range = query.get('range') ?? '3M'
   const error = (message: string, status: number) => NextResponse.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
-  if (req.url.length > 512 || !isHistorySymbol(symbol) || !isHistoryRange(range) || query.getAll('range').length > 1 || Array.from(query.keys()).some(k => k !== 'range')) {
+  if (req.url.length > 512 || !isHistorySymbol(symbol) || !(isPair(symbol) || PULSE.some(([t]) => t.toUpperCase() === symbol)) || !isHistoryRange(range) || query.getAll('range').length > 1 || Array.from(query.keys()).some(k => k !== 'range')) {
     return error('bad request', 400)
   }
   const key = `${symbol}:${range}`
   const cached = warm.get(key)
   const respond = (payload: HistoryPayload, cache: string) => NextResponse.json(payload, {
-    headers: { 'X-Cache': cache, 'Cache-Control': 'private, no-store' },
+    headers: { 'X-Cache': cache, 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
   })
   if (cached && Date.now() - cached.at < TTL) return respond(cached.payload, 'HIT')
   warm.delete(key)

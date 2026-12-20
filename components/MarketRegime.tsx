@@ -4,9 +4,9 @@ import { Sector, RegimeType, computeRegime } from '@/lib/types'
 import { TrendingUpIcon, TrendingDownIcon } from './Icons'
 import { useTheme } from './ThemeProvider'
 
-type BreadthSentiment = 'bull' | 'bear' | 'neutral'
+type Sentiment = 'bull' | 'bear' | 'neutral'
 
-const MENU_SENTIMENT_ACCENT: Record<BreadthSentiment, { dot: string; icon: string }> = {
+const MENU_SENTIMENT_ACCENT: Record<Sentiment, { dot: string; icon: string }> = {
   bull: {
     dot:  'bg-emerald-400 dark:bg-emerald-500 shadow-[0_0_8px_rgba(52,211,153,0.7)]',
     icon: 'text-emerald-400 dark:text-emerald-500',
@@ -31,7 +31,7 @@ const CONFIG: Record<RegimeType, {
 }> = {
   'risk-on': {
     label:  'Risk-ON',
-    sub:    'Growth sectors leading',
+    sub:    'AUD and CAD lead JPY',
     dot:    'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]',
     pill:   'bg-emerald-50/90 dark:bg-emerald-500/10 border-emerald-200/60 dark:border-emerald-500/25',
     text:   'text-emerald-800 dark:text-emerald-300',
@@ -39,7 +39,7 @@ const CONFIG: Record<RegimeType, {
   },
   'risk-off': {
     label:  'Risk-OFF',
-    sub:    'Defensive rotation',
+    sub:    'JPY leads AUD and CAD',
     dot:    'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.7)]',
     pill:   'bg-rose-50/90 dark:bg-rose-500/10 border-rose-200/60 dark:border-rose-500/25',
     text:   'text-rose-800 dark:text-rose-300',
@@ -47,7 +47,7 @@ const CONFIG: Record<RegimeType, {
   },
   'mixed': {
     label:  'Mixed',
-    sub:    'No clear leadership',
+    sub:    'No clear lead',
     dot:    'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]',
     pill:   'bg-amber-50/90 dark:bg-amber-500/10 border-amber-200/60 dark:border-amber-500/25',
     text:   'text-amber-800 dark:text-amber-300',
@@ -63,7 +63,7 @@ const CONFIG: Record<RegimeType, {
   },
 }
 
-export default function MarketRegime({ sectors, sentiment }: { sectors: Sector[]; sentiment: BreadthSentiment }) {
+export default function MarketRegime({ sectors, sentiment }: { sectors: Sector[]; sentiment: Sentiment }) {
   const regime = computeRegime(sectors)
   const cfg    = CONFIG[regime]
   const menuAccent = MENU_SENTIMENT_ACCENT[sentiment]

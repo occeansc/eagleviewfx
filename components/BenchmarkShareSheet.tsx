@@ -27,6 +27,6 @@ export default function BenchmarkShareSheet({ benchmark, ...props }: Props) {
     renderBenchmarkSnapshot({ ...buildBenchmarkSnapshotData(benchmark, period), theme }), [benchmark])
   const slug = benchmark.ticker.replace(/[^a-zA-Z0-9.-]+/g, '').toLowerCase()
   return <StoredShareSheet {...props} name={BENCHMARK_META[benchmark.ticker]?.name ?? benchmark.name} kind="market pulse"
-    filenamePrefix={`eagleview-market-pulse-${slug}`} note="Image is generated on your device."
+    filenamePrefix={`eagleviewfx-market-pulse-${slug}`} note="Image is generated on your device."
     getValue={getValue} renderImage={renderImage} />
 }

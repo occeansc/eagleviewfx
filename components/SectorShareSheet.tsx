@@ -1,4 +1,4 @@
-/* Stored sector snapshots share the same export lifecycle as Market Pulse. */
+/* Stored currency snapshots share the same export lifecycle as Market Pulse. */
 'use client'
 
 import { useCallback } from 'react'
@@ -27,6 +27,6 @@ export default function SectorShareSheet({ sector, holdings, benchmarks, ...prop
     })
   }, [sector, holdings, benchmarks])
   const slug = sector.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return <StoredShareSheet {...props} name={sector.name} kind="sector" filenamePrefix={`eagleview-sector-${slug}`}
-    note="Image is generated on your device. Sector returns are equal-weighted." getValue={getValue} renderImage={renderImage} />
+  return <StoredShareSheet {...props} name={sector.name} kind="currency" filenamePrefix={`eagleviewfx-${slug}`}
+    note="Image is generated on your device." getValue={getValue} renderImage={renderImage} />
 }

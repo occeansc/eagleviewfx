@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { Benchmark, Period, getPeriodValue } from '@/lib/types'
+import { Benchmark, Period, getPeriodValue, formatSigned } from '@/lib/types'
 import { BarChartIcon, LineChartIcon, BuildingIcon, GlobeIcon, DollarIcon, BitcoinIcon } from './Icons'
 
 const BenchmarkShareSheet = dynamic(() => import('./BenchmarkShareSheet'), { ssr: false })
@@ -48,13 +48,10 @@ export default function BenchmarkBar({ benchmarks, period }: Props) {
 
   return (
     <div className="mb-7">
-      <div className="flex items-center justify-between mb-3 px-0.5">
+      <div className="mb-3 px-0.5">
         <p className="text-[10px] font-bold tracking-[0.10em] text-slate-400 dark:text-slate-500 uppercase">
           Market Pulse
         </p>
-        <span className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wide hidden sm:block opacity-70">
-          Via Yahoo Finance
-        </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
@@ -115,7 +112,7 @@ export default function BenchmarkBar({ benchmarks, period }: Props) {
                   : pos ? 'text-emerald-600 dark:text-emerald-400 group-hover:text-emerald-700 dark:group-hover:text-emerald-300'
                   : 'text-rose-600 dark:text-rose-400 group-hover:text-rose-700 dark:group-hover:text-rose-300'
               } transition-colors`}>
-                {val !== null ? `${pos ? '+' : ''}${val.toFixed(2)}%` : '—'}
+                {val !== null ? formatSigned(val, 2, '%') : '—'}
               </span>
               <span className="ml-auto whitespace-nowrap text-right text-[8px] leading-none font-mono tabular-nums text-slate-400 dark:text-slate-500">
                 {formatBenchmarkPrice(b.price, b.ticker)}

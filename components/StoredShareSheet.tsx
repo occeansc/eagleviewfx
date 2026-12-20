@@ -12,7 +12,7 @@ import { useTheme }                                  from './ThemeProvider'
 
 interface Props {
   name: string
-  kind: 'sector' | 'market pulse'
+  kind: 'currency' | 'market pulse'
   filenamePrefix: string
   note: string
   period: Period
@@ -88,7 +88,7 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
     return () => { if (toastTimer.current) clearTimeout(toastTimer.current) }
   }, [])
 
-  // Escape closes only this sheet, not the sector popup underneath it.
+  // Escape closes only this sheet, not the currency popup underneath it.
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -132,7 +132,7 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
   const fileName = `${filenamePrefix}-${period}.png`
   const shareText = (() => {
     const v = getValue(period)
-    const pct = v !== null ? ` ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}% (${PERIOD_LABELS[period].toLowerCase()}${kind === 'sector' ? ' avg' : ''})` : ''
+    const pct = v !== null ? ` ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}% (${PERIOD_LABELS[period].toLowerCase()}${''})` : ''
     return `${name}${pct}`
   })()
 

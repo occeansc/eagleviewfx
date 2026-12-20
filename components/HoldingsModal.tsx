@@ -6,17 +6,19 @@ import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal } from 'react-dom'
 import {
   SectorHolding, Sector, Benchmark, Period,
-  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, formatStreak, formatSigned, PERIOD_LABELS,
+  getPeriodValue, getMomentumDelta, getRankChange, formatPrice, formatPct, formatStreak, formatSigned, PERIOD_LABELS,
 } from '@/lib/types'
-import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
+import { finiteReturn } from '@/lib/holdingsComparison'
+import { APP_VERSION } from '@/lib/version'
+import { CURRENCIES } from '@/lib/fx-config'
 import { useHorizontalSwipe } from '@/lib/swipe'
-import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon, PlusIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons'
+import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons'
 import TickerModal from './TickerModal'
 
 // Loaded on demand — only downloads the first time someone taps Share.
 const SectorShareSheet = dynamic(() => import('./SectorShareSheet'), { ssr: false })
 
-/** Optional: lets the modal step through the sectors of the list it was opened from. */
+/** Optional: lets the modal step through the currencies of the list it was opened from. */
 export interface SectorPager {
   index:   number          // 0-based position in the list
   total:   number
@@ -146,8 +148,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
 
   const sectorVal     = finiteReturn(getPeriodValue(sector, localPeriod))
   const momentumDelta = getMomentumDelta(sector, localPeriod, false)
-  const storedBreadth = getBreadth(sector, localPeriod)
-  const breadth = storedBreadth !== null && Number.isFinite(storedBreadth) && storedBreadth >= 0 && storedBreadth <= 100 ? storedBreadth : null
   const rankChange    = getRankChange(sector, localPeriod)
   const pos           = sectorVal !== null && sectorVal >= 0
   const pctClass      = pos
@@ -170,11 +170,11 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
   // Gradient — RISING gets sky-blue (momentum signal matches the card banner colour)
   // All others use performance direction: emerald for positive, rose for negative
   const magnitude  = Math.abs(sectorVal ?? 0)
-  const gradAlpha  = sectorVal === null ? 0 : Math.min(0.08 + (magnitude / 100) * 0.16, 0.22)
+  const gradOpacity  = sectorVal === null ? 0 : Math.min(0.08 + (magnitude / 100) * 0.16, 0.22)
   const gradRgb    = isRisingSector ? '56,189,248'       // sky-400
                    : pos            ? '16,185,129'       // emerald
                    :                  '244,63,94'        // rose
-  const headerBg   = `linear-gradient(180deg, rgba(${gradRgb},${gradAlpha}) 0%, rgba(255,255,255,0) 100%)`
+  const headerBg   = `linear-gradient(180deg, rgba(${gradRgb},${gradOpacity}) 0%, rgba(255,255,255,0) 100%)`
   const handlePill = isRisingSector ? 'bg-sky-300/50 dark:bg-sky-400/50'
                    : pos            ? 'bg-emerald-300/50 dark:bg-emerald-400/50'
                    :                  'bg-rose-300/50 dark:bg-rose-400/50'
@@ -182,11 +182,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
   const sorted = holdings.filter((h, i, all) => all.findIndex(other => other.ticker === h.ticker) === i).sort((a, b) =>
     (getPeriodValue(b, localPeriod) ?? -Infinity) - (getPeriodValue(a, localPeriod) ?? -Infinity)
   )
-  const counts = holdingBreadth(holdings, localPeriod)
-  const posCount = counts.up
-  // A partial population cannot support a trustworthy header breadth summary.
-  // Keep the stored aggregator's validated percentage; do not recompute it here.
-  const showBreadth = !loading && holdings.length > 0 && counts.unknown === 0 && breadth !== null
 
   // ── Sector ⇄ asset navigation ──────────────────────────────────────────────
   // The pages are: sector view, then every asset in the ranked order shown below.
@@ -256,7 +251,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
       {/* Sheet / card */}
       <div
         ref={sheetRef} tabIndex={-1}
-        role="dialog" aria-modal={!selectedTicker && !shareOpen || undefined} aria-label={`${sector.name} sector`}
+        role="dialog" aria-modal={!selectedTicker && !shareOpen || undefined} aria-label={`${sector.name} strength`}
         className="modal-sheet w-full sm:max-w-xl sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden"
         style={{ maxHeight: 'min(92vh, 760px)' }}
         onMouseDown={e => e.stopPropagation()}
@@ -274,7 +269,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
                 onClick={goPrevSector}
                 disabled={!pager.onPrev || !navigable}
                 className="-my-2.5 w-9 h-6 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 enabled:hover:text-slate-700 dark:enabled:hover:text-slate-200 enabled:hover:bg-white/60 dark:enabled:hover:bg-white/10 transition-colors disabled:opacity-25"
-                aria-label="Previous sector"
+                aria-label="Previous currency"
               >
                 <ChevronLeftIcon size={13} />
               </button>
@@ -286,12 +281,12 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
                 onClick={goNextSector}
                 disabled={!pager.onNext || !navigable}
                 className="-my-2.5 w-9 h-6 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 enabled:hover:text-slate-700 dark:enabled:hover:text-slate-200 enabled:hover:bg-white/60 dark:enabled:hover:bg-white/10 transition-colors disabled:opacity-25"
-                aria-label="Next sector"
+                aria-label="Next currency"
               >
                 <ChevronRightIcon size={13} />
               </button>
             )}
-            {pager && <span className="sr-only" aria-live="polite">Sector {pager.index + 1} of {pager.total}</span>}
+            {pager && <span className="sr-only" aria-live="polite">Currency {pager.index + 1} of {pager.total}</span>}
           </div>
 
           {/* ── Sticky header ────────────────────── */}
@@ -309,7 +304,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               onClick={() => setShareOpen(true)}
               disabled={loading || refreshing || refreshError}
               className="absolute right-[3.75rem] top-5 w-8 h-8 disabled:opacity-40 bg-white/70 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-900 flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors shadow-sm"
-              aria-label={`Share ${sector.name} sector snapshot`}
+              aria-label={`Share ${sector.name} snapshot`}
             >
               <ShareIcon size={14} />
             </button>
@@ -318,8 +313,8 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               {sector.name}
             </h2>
 
-            {/* Compact mobile pill leaves room for the readable 104px breadth; only extreme returns/populations wrap. */}
-            <div data-testid="sector-return-breadth" className="flex flex-wrap items-center justify-between gap-x-1 min-[375px]:gap-x-2 sm:gap-x-3 gap-y-3 mb-3">
+            {/* Return pill; wraps only for extreme values. */}
+            <div data-testid="currency-return" className="flex flex-wrap items-center justify-between gap-x-1 min-[375px]:gap-x-2 sm:gap-x-3 gap-y-3 mb-3">
             <div className="relative w-fit min-w-0 max-w-full">
               <button
                 onClick={() => setDropdownOpen(dropdownOpen === 'return' ? null : 'return')}
@@ -329,7 +324,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
                   {sectorVal !== null ? formatSigned(sectorVal, 2, '%') : '—'}
                 </span>
                 <span className="text-[9px] min-[375px]:text-[10px] uppercase font-bold tracking-[0.08em] text-slate-400 dark:text-slate-500 shrink-0 flex items-center gap-1">
-                  {localPeriod} Avg
+                  {localPeriod}
                   <ChevronDownIcon size={14} className="text-slate-400 dark:text-slate-500" />
                 </span>
               </button>
@@ -338,39 +333,9 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               )}
             </div>
 
-              {/* Keep the normal 104px read; only wide count populations grow, then wrap with the pill. */}
-              {showBreadth && (
-                <span data-testid="sector-header-breadth" className="ml-auto w-fit min-w-[104px] shrink-0 flex flex-col gap-1.5 text-[12px]">
-                  <span className="flex items-center justify-between gap-x-1 text-[13px] font-bold tabular-nums leading-none">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
-                    {counts.flat > 0 && (
-                      <span className="text-[10px] leading-[13px] font-semibold tracking-wide whitespace-nowrap text-slate-400 dark:text-slate-500">{counts.flat} flat</span>
-                    )}
-                    <span className="text-rose-500 dark:text-rose-400 font-bold">{counts.down}↓</span>
-                  </span>
-                  {/* Up/down split — the breadth read at a glance */}
-                  <span
-                    aria-hidden="true"
-                    data-testid="holding-breadth"
-                    className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-                  >
-                    <span
-                      className="h-full bg-emerald-400 dark:bg-emerald-400/80"
-                      style={{ width: `${(posCount / holdings.length) * 100}%` }}
-                    />
-                    <span className="h-full bg-rose-400 dark:bg-rose-400/80" style={{ width: `${counts.down / holdings.length * 100}%` }} />
-                  </span>
-                  <span
-                    className="whitespace-nowrap text-center text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none"
-                    role="group"
-                  >
-                    {breadth}% breadth
-                  </span>
-                </span>
-              )}
             </div>
 
-            {/* Badges keep their own row regardless of breadth or badge count. */}
+            {/* Badges keep their own row. */}
             <div data-testid="sector-header-badges" className="flex items-center gap-2 flex-wrap">
               {momentumDelta !== null && (
                 <span className={`flex items-center font-bold tracking-[0.06em] text-[9px] uppercase px-2.5 py-1.5 rounded-[8px] border ${
@@ -387,7 +352,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               )}
               {streak >= 5 && (
                 <span className="flex items-center gap-1 px-2.5 py-1.5 font-bold uppercase rounded-[8px] bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-500/25 text-[9px] text-orange-600 dark:text-orange-400 tracking-wide">
-                  <ZapIcon size={10} /> {formatStreak(streak)} syncs
+                  <ZapIcon size={10} /> {formatStreak(streak)} sessions
                 </span>
               )}
             </div>
@@ -397,25 +362,15 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
         {/* ── Scrollable body ─────────────────── */}
         <div className="overflow-y-auto flex-1 overscroll-contain bg-white dark:bg-slate-900" data-sector-scroll ref={scrollRef}>
 
-          {/* vs Market */}
-          <div className="px-6 pt-4 pb-3.5 bg-[#FCFCFD] dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/10">
-            <p className="text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 mb-2.5">
-              vs Market
-            </p>
-            <BenchmarkRows
+          {/* Correlation */}
+          <CorrelationRows sector={sector} />
 
-              sectorVal={sectorVal}
-              benchmarks={benchmarks}
-              period={localPeriod}
-            />
-          </div>
-
-          {/* Stocks */}
+          {/* Pairs */}
           <div className="pb-6">
             {/* Sticky table header */}
             <div className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-100 dark:border-white/10 px-6 py-3 flex items-center justify-between">
               <p className="text-[13px] font-bold text-slate-800 dark:text-slate-200">
-                Assessed Assets
+                Pairs
                 <span className="ml-1.5 text-slate-400 dark:text-slate-500 font-normal text-[11px]">
                   ({sector.stock_count ?? holdings.length})
                 </span>
@@ -440,9 +395,9 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             {!loading && sorted.length > 0 && (
               <div className="flex items-center gap-2 px-6 pt-3 pb-1">
                 <span className="w-5 shrink-0" />
-                <span className="text-[9px] font-bold tracking-wide uppercase text-slate-300 dark:text-slate-600 w-12 text-center shrink-0">Ticker</span>
-                <span className="flex-1 text-[9px] font-bold tracking-wide uppercase text-slate-300 dark:text-slate-600">Company</span>
-                <span className="text-[9px] font-bold tracking-wide uppercase text-slate-300 dark:text-slate-600 w-16 text-right shrink-0">Price</span>
+                <span className="text-[9px] font-bold tracking-wide uppercase text-slate-300 dark:text-slate-600 w-[4.25rem] text-center shrink-0">Pair</span>
+                <span className="flex-1" />
+                <span className="text-[9px] font-bold tracking-wide uppercase text-slate-300 dark:text-slate-600 w-[4.5rem] text-right shrink-0">Price</span>
                 <span className="text-[9px] font-bold tracking-wide uppercase text-slate-300 dark:text-slate-600 w-14 text-right shrink-0">Return</span>
               </div>
             )}
@@ -450,7 +405,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             {loading ? (
               <LoadingSkeleton />
             ) : sorted.length === 0 ? (
-              <EmptyStocks />
+              <EmptyPairs />
             ) : (
               <div className="px-3 mt-1">
                 {sorted.map((h, i) => {
@@ -469,21 +424,21 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
                       <span className="text-[11px] text-slate-300 dark:text-slate-600 w-5 text-right shrink-0 font-mono tabular-nums">
                         {i + 1}
                       </span>
-                      <span className={`font-mono text-[11px] font-bold px-1.5 py-1 rounded-[8px] shrink-0 w-12 text-center group-hover:opacity-80 transition-opacity ${
+                      <span className={`font-mono text-[11px] font-bold px-1.5 py-1 rounded-[8px] shrink-0 w-[4.25rem] text-center group-hover:opacity-80 transition-opacity ${
                         val === null ? 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500' : isPos ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 dark:text-rose-300'
                       }`}>
                         {h.ticker}
                       </span>
                       <span className="text-[13px] text-slate-600 dark:text-slate-400 font-medium flex-1 truncate min-w-0">
-                        {h.company_name}
+                        {counterpart(h.ticker, sector.name)}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 w-16 text-right shrink-0 tabular-nums">
-                        {formatPrice(h.price)}
+                      <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 w-[4.5rem] text-right shrink-0 tabular-nums">
+                        {formatPrice(h.price, h.ticker)}
                       </span>
-                      <span className={`font-mono text-[13px] font-bold w-14 text-right shrink-0 tabular-nums ${
+                      <span className={`font-mono text-[13px] font-bold w-16 text-right shrink-0 tabular-nums ${
                         val === null ? 'text-slate-300 dark:text-slate-600' : isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
                       }`}>
-                        {val !== null ? formatSigned(val, 1, '%') : '—'}
+                        {formatPct(val)}
                       </span>
                     </div>
                   )
@@ -494,9 +449,9 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-100 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-between">
+        <div className="px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-between">
           <p className="text-[10px] text-slate-400 dark:text-slate-500">
-            EagleViewFX v3.0.0 · Yahoo Finance
+            EagleViewFX v{APP_VERSION} · Yahoo Finance
           </p>
           <p className="text-[10px] text-slate-300 dark:text-slate-600 tabular-nums">
             Last sync: {formatSyncTime(sector.updated_at)}
@@ -522,7 +477,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
       {/* Ticker detail — opens stacked on top of this modal (z-[10001]) */}
       {selectedTicker && (
         <TickerModal
-          holding={selectedTicker}
+          holding={nativeHolding(selectedTicker)}
           sectorName={sector.name}
           pager={selectedIndex >= 0 ? {
             index: selectedIndex,
@@ -580,109 +535,56 @@ const PeriodDropdown = forwardRef<
 PeriodDropdown.displayName = 'PeriodDropdown'
 
 
-function BenchmarkRow({ label, val, absMax, bold, alpha, dot }: {
-  label: string; val: number | null; absMax: number; bold?: boolean; alpha?: number | null; dot?: boolean
-}) {
-  val = finiteReturn(val)
-  alpha = finiteReturn(alpha ?? null)
-  const isPos = val !== null && val >= 0
-  const w = `${Math.min((Math.abs(val ?? 0) / absMax) * 44, 44)}%`
+const CORRELATION_ASSETS: [string, string][] = [['DX-Y.NYB', 'DXY'], ['GC=F', 'Gold'], ['^GSPC', 'S&P 500']]
+
+function CorrelationRows({ sector }: { sector: Sector }) {
+  const rows = CORRELATION_ASSETS.map(([t, name]) => [name, sector.correlation?.[t] ?? null] as const)
+  if (rows.every(([, v]) => v === null)) return null
   return (
-    <div data-benchmark-row={label} className={`flex items-center gap-1.5 sm:gap-2 py-1.5 ${bold ? 'font-semibold' : ''}`}>
-      <span className={`text-[12px] w-20 sm:w-28 shrink-0 truncate flex items-center gap-1.5 ${bold ? 'text-slate-800 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
-        {dot && (
-          <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${val === null ? 'bg-slate-400' : isPos ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-        )}
-        <span className="truncate">{label}</span>
-      </span>
-      <div className="flex-1 relative h-4 flex items-center">
-        <div className="absolute inset-y-0 left-1/2 w-px bg-slate-100 dark:bg-white/10" />
-        {val !== null && (
-          <div
-            data-return-bar=""
-            className={`absolute h-2.5 rounded-sm ${
-              bold ? (isPos ? 'bg-emerald-500' : 'bg-rose-500') : (isPos ? 'bg-emerald-200' : 'bg-rose-200')
-            }`}
-            style={{ width: w, left: isPos ? '50%' : undefined, right: isPos ? undefined : '50%' }}
-          />
-        )}
-      </div>
-      <span className={`font-mono text-[12px] w-14 text-right shrink-0 tabular-nums ${
-        val === null ? 'text-slate-300 dark:text-slate-600' : isPos ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'
-      }`}>
-        {val !== null ? formatSigned(val, 1, '%') : '—'}
-      </span>
-      <span className={`text-[10px] font-bold w-12 text-right shrink-0 tabular-nums ${
-        alpha == null ? 'invisible' : alpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
-      }`}>
-        {alpha != null ? formatSigned(alpha, 1, 'pp') : ''}
-      </span>
+    <div className="px-6 pt-4 pb-3.5 bg-[#FCFCFD] dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/10">
+      <p className="text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 mb-2">
+        Correlation · 60D
+      </p>
+      {rows.map(([name, v]) => {
+        const val = v !== null && Number.isFinite(v) ? v : null
+        const pos = val !== null && val >= 0
+        return (
+          <div key={name} data-correlation-row={name} className="flex items-center gap-2 py-1.5">
+            <span className="text-[12px] w-20 sm:w-28 shrink-0 truncate text-slate-500 dark:text-slate-400">{name}</span>
+            <div className="flex-1 relative h-4 flex items-center">
+              <div className="absolute inset-y-0 left-1/2 w-px bg-slate-100 dark:bg-white/10" />
+              {val !== null && (
+                <div
+                  className={`absolute h-2.5 rounded-sm ${pos ? 'bg-emerald-300 dark:bg-emerald-500/70' : 'bg-rose-300 dark:bg-rose-500/70'}`}
+                  style={{ width: `${Math.min(Math.abs(val), 1) * 50}%`, left: pos ? '50%' : undefined, right: pos ? undefined : '50%' }}
+                />
+              )}
+            </div>
+            <span className={`font-mono text-[12px] w-12 text-right shrink-0 tabular-nums ${
+              val === null ? 'text-slate-300 dark:text-slate-600' : pos ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'
+            }`}>
+              {val !== null ? formatSigned(val, 2) : '—'}
+            </span>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-function BenchmarkRows({ sectorVal, benchmarks, period }: {
-  sectorVal:  number | null
-  benchmarks: Benchmark[]
-  period:     Period
-}) {
-  const [expanded, setExpanded] = useState(false)
-  if (!benchmarks.length) return null
+/** The other side of a pair: "Japanese Yen" for AUDJPY under AUD. */
+function counterpart(pair: string, sectorName: string): string {
+  const other = pair.replace(sectorName.slice(0, 3), '')
+  return CURRENCIES.find(([code]) => code === other)?.[1] ?? other
+}
 
-  // Include hidden rows in the fixed, signed scale; ignore nonfinite inputs.
-  const { lead, extra, absMax } = benchmarkLayout(benchmarks, sectorVal, period)
-
-  const renderRow = (b: Benchmark) => {
-    const bVal  = getPeriodValue(b, period)
-    const alpha = sectorVal != null && bVal != null ? sectorVal - bVal : null
-    return <BenchmarkRow key={b.ticker} label={b.name} val={bVal} alpha={alpha} absMax={absMax} />
-  }
-
-  return (
-    <div>
-      <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5">
-        <span className="w-20 sm:w-28 shrink-0" /><span className="flex-1" />
-        <span className="text-[9px] text-slate-300 dark:text-slate-600 w-14 text-right tracking-wide uppercase">Return</span>
-        <span className="text-[9px] text-slate-300 dark:text-slate-600 w-12 text-right tracking-wide uppercase">Alpha</span>
-      </div>
-      <BenchmarkRow label="Sector avg" val={sectorVal} absMax={absMax} bold dot />
-      <div className="my-1 border-t border-slate-100 dark:border-white/10" />
-      {lead.map(renderRow)}
-
-      {extra.length > 0 && (
-        // grid-rows 0fr → 1fr animates height without measuring; inert keeps hidden rows out of tab order.
-        <div
-          id="benchmark-more"
-          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
-            expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-          }`}
-          aria-hidden={!expanded}
-          {...(expanded ? {} : { inert: '' as unknown as boolean })}
-        >
-          <div className="overflow-hidden">{extra.map(renderRow)}</div>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between gap-3 mt-1.5">
-        <p className="text-[9px] text-slate-300 dark:text-slate-600">Alpha = sector minus benchmark · {period}</p>
-        {extra.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded(v => !v)}
-            aria-expanded={expanded}
-            aria-controls="benchmark-more"
-            aria-label={expanded ? 'Show fewer benchmarks' : `Show ${extra.length} more benchmarks`}
-            className="group flex items-center gap-1.5 shrink-0 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:border-slate-300 dark:hover:border-white/30 hover:bg-slate-50 dark:hover:bg-white/10 pl-1.5 pr-2.5 py-1 text-[10px] font-bold tracking-wide text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-          >
-            <span className="flex items-center justify-center w-4 h-4 rounded-full bg-slate-100 dark:bg-white/10 group-hover:bg-slate-200 dark:group-hover:bg-white/20 transition-colors">
-              <PlusIcon size={10} className={`transition-transform duration-300 motion-reduce:transition-none ${expanded ? 'rotate-45' : ''}`} />
-            </span>
-            {expanded ? 'Less' : `${extra.length} more`}
-          </button>
-        )}
-      </div>
-    </div>
-  )
+/** A currency's row is signed for that currency; a pair opens in its own direction. */
+function nativeHolding(h: SectorHolding): SectorHolding {
+  if (h.sign !== -1) return h
+  const flip = (v: number | null | undefined) => (typeof v === 'number' ? -v : v)
+  const o: Record<string, unknown> = { ...h }
+  for (const k of Object.keys(o)) if (/_pct$/.test(k)) o[k] = flip(o[k] as number | null)
+  return o as unknown as SectorHolding
 }
 
 function LoadingSkeleton() {
@@ -701,11 +603,10 @@ function LoadingSkeleton() {
   )
 }
 
-function EmptyStocks() {
+function EmptyPairs() {
   return (
     <div className="text-center py-12 px-6">
-      <p className="text-slate-500 dark:text-slate-400 font-semibold text-[13px]">No stock data yet</p>
-      <p className="text-slate-400 dark:text-slate-500 text-[11px] mt-1">Run the data sync to populate.</p>
+      <p className="text-slate-500 dark:text-slate-400 font-semibold text-[13px]">Pairs unavailable</p>
     </div>
   )
 }

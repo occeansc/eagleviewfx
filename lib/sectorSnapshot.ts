@@ -1,15 +1,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  Sector share snapshot — 1080×1350 card: headline return, rank, momentum,
-//  returns-by-period bar chart, breadth, alpha vs S&P 500, leaders/laggards.
+//  Currency share snapshot — 1080×1350 card: headline strength, rank,
+//  strength-by-period bar chart, correlation with DXY / Gold / S&P 500, strongest
+//  and weakest pairs.
 //  Reuses the drawing helpers and palettes of the asset snapshot.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
   SNAPSHOT_W, SNAPSHOT_H, DARK, LIGHT,
-  rgba, rr, setFont, ellipsize, fitSize, tracked, drawEagle, fmtSigned, drawBackground, formatEasternStamp,
+  rgba, rr, setFont, ellipsize, fitSize, tracked, drawEagle, fmtSigned, drawBackground, formatShareStamp,
 } from './shareSnapshot'
 import type { Ctx, Palette, SnapshotTheme } from './shareSnapshot'
-import { PERIOD_LABELS, getBreadth, getMomentumDelta, getPeriodValue, getRankChange } from './types'
+import { PERIOD_LABELS, getMomentumDelta, getPeriodValue, getRankChange } from './types'
+import { CURRENCIES } from './fx-config'
 import type { Benchmark, Period, Sector, SectorHolding } from './types'
 
 export interface SectorSnapshotInput {
@@ -20,17 +22,16 @@ export interface SectorSnapshotInput {
   value:      number | null                 // selected-period sector return
   rank:       number | null
   rankChange: number | null                 // positive = moved up
-  momentum:   number | null                 // change vs previous sync, % points
-  breadth:    number | null                 // % of holdings up
-  up:         number
-  down:       number
-  alpha:      number | null                 // sector minus S&P 500
+  momentum:   number | null                 // change vs previous session, % points
+  correlation: { label: string; value: number | null }[]   // 60-session, vs DXY / Gold / S&P 500
   leaders:    { ticker: string; value: number }[]
   laggards:   { ticker: string; value: number }[]
   theme:      SnapshotTheme
   /** Time of the stored sync the numbers come from. */
   asOf:       Date | null
 }
+
+const CORRELATION_ASSETS: [string, string][] = [['DX-Y.NYB', 'DXY'], ['GC=F', 'Gold'], ['^GSPC', 'S&P 500']]
 
 export const SECTOR_PERIODS: Period[] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y']
 
@@ -51,13 +52,12 @@ function rankFor(s: Sector, p: Period): number | null {
 
 export type SectorSnapshotData = Pick<SectorSnapshotInput,
   'periodLabel' | 'periodName' | 'returns' | 'value' | 'rank' | 'rankChange' | 'momentum' |
-  'breadth' | 'up' | 'down' | 'alpha' | 'leaders' | 'laggards'>
+  'correlation' | 'leaders' | 'laggards'>
 
-/** Everything the card shows, derived from stored sector/holding/benchmark rows
- *  only — the same numbers the sector popup displays. No magnitude caps: large
- *  genuine returns are kept as-is; only non-finite values become "N/A". */
+/** Everything the card shows, derived from the stored currency and pair rows only,
+ *  the same numbers the currency popup displays. Non-finite values become "N/A". */
 export function buildSectorSnapshotData(
-  sector: Sector, holdings: SectorHolding[], benchmarks: Benchmark[], period: Period,
+  sector: Sector, holdings: SectorHolding[], _benchmarks: Benchmark[], period: Period,
 ): SectorSnapshotData {
   const seen = new Set<string>()
   const rated = holdings
@@ -65,11 +65,7 @@ export function buildSectorSnapshotData(
     .filter((h): h is { ticker: string; value: number } => h.value !== null)
     .filter(h => { if (seen.has(h.ticker)) return false; seen.add(h.ticker); return true })
     .sort((a, b) => b.value - a.value || a.ticker.localeCompare(b.ticker))
-  const up = rated.filter(h => h.value >= 0).length
-  const spx = benchmarks.find(b => b.ticker === '^GSPC')
-  const spxVal = spx ? finite(getPeriodValue(spx, period)) : null
   const value = finite(getPeriodValue(sector, period))
-  const breadth = finite(getBreadth(sector, period))
   return {
     periodLabel: period,
     periodName: period === 'YTD' ? 'YTD' : PERIOD_LABELS[period],
@@ -78,10 +74,10 @@ export function buildSectorSnapshotData(
     rank: finite(rankFor(sector, period)),
     rankChange: finite(getRankChange(sector, period)),
     momentum: finite(getMomentumDelta(sector, period)),
-    breadth: breadth !== null && breadth >= 0 && breadth <= 100 ? breadth : null,
-    up,
-    down: rated.length - up,
-    alpha: value !== null && spxVal !== null ? finite(value - spxVal) : null,
+    correlation: CORRELATION_ASSETS.map(([t, label]) => {
+      const c = finite(sector.correlation?.[t])
+      return { label, value: c !== null && Math.abs(c) <= 1 ? c : null }
+    }),
     leaders:  rated.filter(h => h.value > 0).slice(0, 3),
     laggards: [...rated].reverse().filter(h => h.value < 0).slice(0, 3),
   }
@@ -267,9 +263,9 @@ export function renderSectorSnapshot(input: SectorSnapshotInput): Promise<Blob> 
 
   drawBackground(ctx, p, accent)
   ctx.textBaseline = 'alphabetic'
-  drawCardHeader(ctx, p, accent, 'SECTOR')
+  drawCardHeader(ctx, p, accent, 'CURRENCY')
 
-  // Sector name
+  // Currency name
   const ns = fitSize(ctx, input.name, CW, 66, 34, 800)
   setFont(ctx, ns, 800)
   ctx.fillStyle = p.text
@@ -285,47 +281,52 @@ export function renderSectorSnapshot(input: SectorSnapshotInput): Promise<Blob> 
 
   setFont(ctx, 28, 600)
   ctx.fillStyle = p.muted
-  ctx.fillText(`${input.periodName} average return`, PAD, hy + 48)
+  ctx.fillText(`${input.periodName} strength`, PAD, hy + 48)
 
   // Returns bar chart
   drawBars(ctx, p, accent, input.returns, { x: PAD, y: 420, w: CW, h: 496 })
 
-  // Stat tiles: breadth + alpha
+  // Stat tiles: rank + correlation
   const tileY = 944, tileH = 108, gap = 16
   const tw = (CW - gap) / 2
 
   panel(ctx, p, PAD, tileY, tw, tileH, 22)
-  ctx.fillStyle = p.muted; setFont(ctx, 19, 800); tracked(ctx, 'BREADTH', PAD + 24, tileY + 34, 2)
-  if (input.breadth !== null) {
-    ctx.fillStyle = p.text; setFont(ctx, 30, 800); ctx.textAlign = 'right'
-    ctx.fillText(`${Math.round(input.breadth)}%`, PAD + tw - 24, tileY + 38)
-    ctx.textAlign = 'left'
-    const bx = PAD + 24, bw = tw - 48, by = tileY + 56
-    rr(ctx, bx, by, bw, 14, 7); ctx.fillStyle = rgba(p.down, 0.35); ctx.fill()
-    const upW = bw * input.breadth / 100
-    if (upW > 0) { rr(ctx, bx, by, upW, 14, 7); ctx.fillStyle = p.up; ctx.fill() }
-    ctx.fillStyle = p.faint; setFont(ctx, 20, 700)
-    ctx.fillText(`${input.up} up · ${input.down} down`, bx, tileY + 96)
+  ctx.fillStyle = p.muted; setFont(ctx, 19, 800); tracked(ctx, `RANK · ${input.periodLabel}`, PAD + 24, tileY + 34, 2)
+  if (input.rank !== null) {
+    ctx.fillStyle = p.text; setFont(ctx, 44, 800)
+    const rankTxt = `#${input.rank}`
+    ctx.fillText(rankTxt, PAD + 24, tileY + 88)
+    const rw = ctx.measureText(rankTxt).width
+    ctx.fillStyle = p.faint; setFont(ctx, 24, 700)
+    ctx.fillText(`of ${CURRENCIES.length}`, PAD + 24 + rw + 12, tileY + 88)
+    if (input.rankChange !== null && input.rankChange !== 0) {
+      ctx.textAlign = 'right'
+      ctx.fillStyle = input.rankChange > 0 ? p.up : p.down
+      setFont(ctx, 28, 800)
+      ctx.fillText(`${input.rankChange > 0 ? '▲' : '▼'} ${Math.abs(input.rankChange)}`, PAD + tw - 24, tileY + 86)
+      ctx.textAlign = 'left'
+    }
   } else {
     ctx.fillStyle = p.faint; setFont(ctx, 26, 700); ctx.fillText('N/A', PAD + 24, tileY + 76)
   }
 
   const ax = PAD + tw + gap
   panel(ctx, p, ax, tileY, tw, tileH, 22)
-  ctx.fillStyle = p.muted; setFont(ctx, 19, 800); tracked(ctx, `VS S&P 500 · ${input.periodLabel}`, ax + 24, tileY + 34, 2)
-  if (input.alpha !== null) {
-    const a = input.alpha
-    ctx.fillStyle = a >= 0 ? p.up : p.down
-    setFont(ctx, 44, 800)
-    ctx.fillText(fmtSigned(a, 1, 'pp'), ax + 24, tileY + 88)
-  } else {
-    ctx.fillStyle = p.faint; setFont(ctx, 26, 700); ctx.fillText('N/A', ax + 24, tileY + 76)
-  }
+  ctx.fillStyle = p.muted; setFont(ctx, 19, 800); tracked(ctx, 'CORRELATION · 60D', ax + 24, tileY + 34, 2)
+  const cw = (tw - 48) / input.correlation.length
+  input.correlation.forEach((c, i) => {
+    const cx = ax + 24 + cw * i
+    ctx.fillStyle = p.faint; setFont(ctx, 18, 700)
+    ctx.fillText(c.label, cx, tileY + 62)
+    ctx.fillStyle = c.value === null ? p.faint : c.value >= 0 ? p.up : p.down
+    setFont(ctx, 28, 800)
+    ctx.fillText(c.value === null ? 'N/A' : fmtSigned(c.value, 2), cx, tileY + 92, cw - 8)
+  })
 
   // Leaders / laggards
   const mw = (CW - gap) / 2
-  drawMovers(ctx, p, 'LEADERS', input.leaders, PAD, 1076, mw, 156, p.up)
-  drawMovers(ctx, p, 'LAGGARDS', input.laggards, PAD + mw + gap, 1076, mw, 156, p.down)
+  drawMovers(ctx, p, 'STRONGEST PAIRS', input.leaders, PAD, 1076, mw, 156, p.up)
+  drawMovers(ctx, p, 'WEAKEST PAIRS', input.laggards, PAD + mw + gap, 1076, mw, 156, p.down)
 
   // Footer
   ctx.fillStyle = p.line
@@ -333,9 +334,9 @@ export function renderSectorSnapshot(input: SectorSnapshotInput): Promise<Blob> 
   ctx.fillStyle = p.faint
   setFont(ctx, 19, 500)
   ctx.textAlign = 'left'
-  ctx.fillText(ellipsize(ctx, formatEasternStamp(input.asOf) ?? 'Data timestamp unavailable', 500), PAD, 1308)
+  ctx.fillText(ellipsize(ctx, formatShareStamp(input.asOf) ?? 'Data timestamp unavailable', 500), PAD, 1308)
   ctx.textAlign = 'right'
-  ctx.fillText('Delayed data · Not investment advice', SNAPSHOT_W - PAD, 1308)
+  ctx.fillText('Delayed data · Not financial advice', SNAPSHOT_W - PAD, 1308)
   ctx.textAlign = 'left'
 
   return new Promise<Blob>((resolve, reject) => {

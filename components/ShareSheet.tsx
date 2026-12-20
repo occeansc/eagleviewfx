@@ -177,7 +177,7 @@ export default function ShareSheet({ holding, sectorName, onClose, returnFocus }
 
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current) }, [])
 
-  const fileName = `eagleview-${holding.ticker}-${range}.png`
+  const fileName = `eagleviewfx-${holding.ticker}-${range}.png`
 
   const change = history ? computeChange(history) : null
   const shareText = (() => {

@@ -5,15 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
-function load(relative, deps = {}) {
-  const filename = path.join(root, relative)
-  const { outputText } = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    fileName: filename, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  })
-  const module = { exports: {} }
-  new Function('require', 'module', 'exports', outputText)(name => deps[name] ?? require(name), module, module.exports)
-  return module.exports
-}
+const { load } = require('./load.cjs')
 const types = load('lib/types.ts')
 const history = load('lib/history.ts')
 const snap = load('lib/shareSnapshot.ts', { './history': history, './types': types })
@@ -25,7 +17,7 @@ const fields = ['day_pct','week_pct','month_pct','quarter_pct','half_year_pct','
 const periods = sectorHelpers.SECTOR_PERIODS
 const fixture = {ticker:'^GSPC', name:'S&P 500', price:6123.45, updated_at:'2026-07-22T14:35:00Z', ...Object.fromEntries(fields.map((f,i)=>[f, (i%2?-1:1)*(i+1.234)]))}
 test('all six exact symbols retain truthful units, independent values, eight stored periods and period-invariant price', () => {
-  assert.deepEqual(Object.keys(meta), ['^GSPC','^IXIC','^DJI','EFA','BTC-USD','DX-Y.NYB'])
+  assert.deepEqual(Object.keys(meta), ['^GSPC','^IXIC','BTC-USD','DX-Y.NYB','CL=F','GC=F'])
   for (const ticker of Object.keys(meta)) {
     const row={...fixture,ticker}
     for (const [i,p] of periods.entries()) {
@@ -33,7 +25,7 @@ test('all six exact symbols retain truthful units, independent values, eight sto
       assert.equal(data.ticker,ticker)
       assert.equal(data.name,meta[ticker].name)
       assert.equal(data.unit,meta[ticker].unit)
-      assert.equal(data.price, ['EFA','BTC-USD'].includes(ticker)?'$6,123.45':'6,123.45')
+      assert.equal(data.price, ['BTC-USD','CL=F','GC=F'].includes(ticker)?'$6,123.45':'6,123.45')
       assert.equal(data.value,row[fields[i]])
       assert.deepEqual(data.returns.map(r=>r.value),fields.map(f=>row[f]))
       assert.deepEqual(data.returns.filter(r=>r.selected).map(r=>r.label),[p])
@@ -70,7 +62,7 @@ test('real benchmark renderer paints only selected instrument, honest timestamp 
       assert.equal(canvas.width,1080);assert.equal(canvas.height,1350)
       assert.ok(text.includes(meta[ticker].name));assert.ok(!text.includes(ticker));assert.ok(text.includes(data.price))
       assert.ok(text.some(t=>t.startsWith('Jul 22, 2026 at ')))
-      assert.ok(!text.includes('bar height scaled'));assert.ok(text.includes('Delayed data · Not investment advice'))
+      assert.ok(!text.includes('bar height scaled'));assert.ok(text.includes('Delayed data · Not financial advice'))
       assert.ok(!text.some(t=>/Rank|BREADTH|LEADERS|LAGGARDS|Yahoo|https?:|USD/.test(t)&&t!==meta[ticker].unit&&t!==ticker))
       for(const other of Object.keys(meta).filter(t=>t!==ticker)) assert.ok(!text.includes(other))
     }

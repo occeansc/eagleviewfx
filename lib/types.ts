@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  EagleViewFX v4.0 — Type System
+//  EagleViewFX — Type System
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -40,16 +40,8 @@ export interface Sector extends HasPeriodValues {
   half_year_rank_change:    number | null   // 6M
   year_rank_change:         number | null   // 1Y
   five_year_rank_change:    number | null   // 5Y
-  // v3.0 streak + breadth
+  // Consecutive sessions the currency's daily strength kept the same sign
   streak:       number | null
-  breadth_1d:   number | null
-  breadth_1w:   number | null
-  breadth_1m:   number | null
-  breadth_3m:   number | null
-  breadth_6m:   number | null   // 6M
-  breadth_1y:   number | null   // 1Y
-  breadth_5y:   number | null   // 5Y
-  breadth_ytd:  number | null
   // v3.0 previous values for momentum delta
   prev_day_pct:     number | null
   prev_week_pct:    number | null
@@ -59,7 +51,14 @@ export interface Sector extends HasPeriodValues {
   prev_year_pct:       number | null   // 1Y
   prev_five_year_pct:  number | null   // 5Y
   prev_ytd_pct:        number | null
+  /** 60-session correlation of this currency's strength with each Market Pulse asset (−1 … +1). */
+  correlation?:        Record<string, number | null>
+  /** Per period: the cross where this currency gained most and the one where it gained least. */
+  crosses?:            Partial<Record<Period, { best: CrossPick | null; worst: CrossPick | null }>>
 }
+
+/** A currency's result against one counterpart, signed for the currency itself. */
+export interface CrossPick { vs: string; pair: string; pct: number }
 
 export interface SectorHolding extends HasPeriodValues {
   id:              number
@@ -67,6 +66,12 @@ export interface SectorHolding extends HasPeriodValues {
   ticker:          string
   company_name:    string
   price:           number | null
+  /** +1 when the row is signed for the pair's base currency, −1 for its quote currency. */
+  sign?:           1 | -1
+  pip?:            number
+  decimals?:       number
+  /** Average daily range over 14 completed sessions, in pips. */
+  atr_pips?:       number | null
   // joined (available in screener)
   sectors?: { name: string }
 }
@@ -86,18 +91,7 @@ export interface SectorSnapshot {
   synced_at: string
 }
 
-export interface TickerEarnings {
-  ticker:        string
-  company_name:  string
-  sector_name:   string | null
-  earnings_date: string | null   // ISO date, e.g. "2026-07-22"
-  earnings_time: EarningsTime
-  updated_at:    string
-}
-
-export type EarningsTime  = 'bmo' | 'amc' | 'unspecified'
 export type Period         = '1D' | '1W' | '1M' | '3M' | '6M' | 'YTD' | '1Y' | '5Y'
-export type ScorecardLevel = 'gold' | 'silver' | 'bronze' | null
 export type RegimeType     = 'risk-on' | 'risk-off' | 'mixed' | 'loading'
 
 export const PERIODS: Period[] = ['1M', '3M', '6M', 'YTD']
@@ -141,17 +135,9 @@ export function getRankChange(s: Sector, period: Period): number | null {
   }
 }
 
-export function getBreadth(s: Sector, period: Period): number | null {
-  switch (period) {
-    case '1D':  return s.breadth_1d
-    case '1W':  return s.breadth_1w
-    case '1M':  return s.breadth_1m
-    case '3M':  return s.breadth_3m
-    case '6M':  return s.breadth_6m
-    case 'YTD': return s.breadth_ytd
-    case '1Y':  return s.breadth_1y
-    case '5Y':  return s.breadth_5y
-  }
+/** Strongest and weakest cross for a currency over a period (counterpart currency + its move). */
+export function getCrosses(s: Sector, period: Period): { best: CrossPick | null; worst: CrossPick | null } {
+  return s.crosses?.[period] ?? { best: null, worst: null }
 }
 
 export function getMomentumDelta(s: Sector, period: Period, rounded = true): number | null {
@@ -176,36 +162,29 @@ export function getMomentumDelta(s: Sector, period: Period, rounded = true): num
   return Math.round((curr - prev) * 10) / 10
 }
 
-/** Scorecard: periods where sector beats S&P 500 */
-export function computeScorecard(sector: Sector, spx: Benchmark | undefined): ScorecardLevel {
-  if (!spx) return null
-  const beats = PERIODS.filter(p => {
-    const sv = getPeriodValue(sector, p)
-    const bv = getPeriodValue(spx, p)
-    return sv !== null && bv !== null && sv > bv
-  }).length
-  if (beats === 4) return 'gold'
-  if (beats === 3) return 'silver'
-  if (beats === 2) return 'bronze'
-  return null
-}
-
 // ─── Market Regime ────────────────────────────────────────────────────────────
 
-const GROWTH_SECTORS = new Set(['AUD · Australian Dollar','EUR · Euro','GBP · British Pound'])
+const RISK_CURRENCIES  = ['AUD', 'CAD']   // commodity / growth-sensitive
+const HAVEN_CURRENCY   = 'JPY'            // classic funding / safe-haven currency
+const REGIME_MARGIN_PP = 0.3              // spread needed before calling a side
 
-const DEFENSIVE_SECTORS = new Set(['USD · U.S. Dollar','JPY · Japanese Yen'])
-
+/** Risk appetite from FX alone: commodity currencies versus the yen over 1M and 3M.
+ *  Both horizons must agree by more than the margin, otherwise the read is mixed. */
 export function computeRegime(sectors: Sector[]): RegimeType {
   if (!sectors.length) return 'loading'
-  const top7 = [...sectors]
-    .filter(s => s.ytd_pct !== null)
-    .sort((a, b) => (b.ytd_pct ?? 0) - (a.ytd_pct ?? 0))
-    .slice(0, 3)
-  const growthCount    = top7.filter(s => GROWTH_SECTORS.has(s.name)).length
-  const defensiveCount = top7.filter(s => DEFENSIVE_SECTORS.has(s.name)).length
-  if (growthCount >= 2)    return 'risk-on'
-  if (defensiveCount >= 2) return 'risk-off'
+  const byCode = (code: string) => sectors.find(s => s.name.startsWith(code))
+  const haven = byCode(HAVEN_CURRENCY)
+  const risk = RISK_CURRENCIES.map(byCode).filter((s): s is Sector => !!s)
+  if (!haven || !risk.length) return 'mixed'
+  const spread = (p: Period) => {
+    const h = getPeriodValue(haven, p)
+    const r = risk.map(s => getPeriodValue(s, p)).filter((v): v is number => v !== null)
+    return h === null || !r.length ? null : r.reduce((a, b) => a + b, 0) / r.length - h
+  }
+  const m = spread('1M'), q = spread('3M')
+  if (m === null || q === null) return 'mixed'
+  if (m > REGIME_MARGIN_PP && q > REGIME_MARGIN_PP)   return 'risk-on'
+  if (m < -REGIME_MARGIN_PP && q < -REGIME_MARGIN_PP) return 'risk-off'
   return 'mixed'
 }
 
@@ -231,9 +210,57 @@ export function formatStreak(streak: number | null | undefined): string {
 
 // ─── Price formatting ─────────────────────────────────────────────────────────
 
-export function formatPrice(price: number | null): string {
-  if (price === null) return '—'
+/** Quote formatting. Pass the symbol for exact FX conventions: 3 decimals for
+ *  JPY-quoted pairs, 5 for the rest, grouped 2-decimal levels for market-pulse
+ *  instruments. Without a symbol it falls back to magnitude. */
+export function formatPrice(price: number | null, symbol?: string): string {
+  if (price === null || !Number.isFinite(price)) return '—'
+  if (symbol && /^[A-Z]{6}$/.test(symbol)) return price.toFixed(symbol.endsWith('JPY') ? 3 : 5)
+  if (symbol) return price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   if (price >= 1000) return price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   if (price >= 10)   return price.toFixed(3)
   return price.toFixed(5)
+}
+
+/** Return formatting with a true minus: two decimals below ±10 (currency moves are small), one above. */
+export function formatPct(v: number | null | undefined): string {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
+  return formatSigned(v, Math.abs(v) < 10 ? 2 : 1, '%')
+}
+
+/** Risk tone for one timeframe: AUD and CAD against JPY. Currency strengths offset each other,
+ *  so counting winners says little; the commodity-versus-yen gap is the signal. */
+export function periodTone(sectors: Sector[], period: Period): 'bull' | 'bear' | 'neutral' {
+  const val = (code: string) => {
+    const s = sectors.find(x => x.name.startsWith(code))
+    return s ? getPeriodValue(s, period) : null
+  }
+  const risk = ['AUD', 'CAD'].map(val).filter((v): v is number => v !== null)
+  const haven = val('JPY')
+  if (!risk.length || haven === null) return 'neutral'
+  const gap = risk.reduce((a, b) => a + b, 0) / risk.length - haven
+  const margin = HEAT_SCALE[period] * 0.5
+  return gap > margin ? 'bull' : gap < -margin ? 'bear' : 'neutral'
+}
+
+/** Typical meaningful move per period for currency strength / FX pairs. Heat colours
+ *  are judged on move ÷ scale, so 1D tiles use the full palette just like 5Y tiles. */
+export const HEAT_SCALE: Record<Period, number> = {
+  '1D': 0.12, '1W': 0.3, '1M': 0.6, '3M': 1, '6M': 1.5, 'YTD': 1.8, '1Y': 2, '5Y': 5,
+}
+export function heatNorm(pct: number | null, period: Period): number | null {
+  return pct === null ? null : pct / HEAT_SCALE[period]
+}
+
+/** Pips moved, derived from a % change and the quote it ended at. */
+export function pipsFromPct(price: number | null | undefined, pct: number | null | undefined, pip: number | undefined): number | null {
+  if (typeof price !== 'number' || typeof pct !== 'number' || !pip || !Number.isFinite(price) || !Number.isFinite(pct)) return null
+  return (price - price / (1 + pct / 100)) / pip
+}
+
+/** "+42.1 pips" with a true minus sign. */
+export function formatPips(v: number | null | undefined, signed = true): string {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
+  const body = signed ? formatSigned(v, Math.abs(v) < 100 ? 1 : 0) : Math.abs(v).toFixed(Math.abs(v) < 100 ? 1 : 0)
+  return `${body} pips`
 }

@@ -24,6 +24,8 @@ export function EagleIcon({ size = 24, className, style, ...p }: IconProps) {
       <path d="M10.5 11.3 L9 18.5 L12 16.3 L15 18.5 L13.5 11.3 Z" />
       {/* Head */}
       <circle cx="12" cy="5.3" r="3.1" />
+      {/* Amber beak — the mark that sets EagleViewFX apart from EagleView */}
+      <path d="M10.4 7.5 L13.6 7.5 L12 10.7 Z" fill="#f59e0b" />
     </svg>
   )
 }

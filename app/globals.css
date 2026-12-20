@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ═══════════════════════════════════════════════════════════
-   EAGLEVIEW v4.4 — LIGHT + DARK GLASS SYSTEM
+   EAGLEVIEWFX — MIDNIGHT + GOLD (LIGHT + DARK GLASS SYSTEM)
    Light is the default (:root). Dark tokens live under .dark on <html>,
    toggled by ThemeToggle + persisted to localStorage. Dark is modeled on
    TradingView: near-black base (never pure #000), elevation conveyed by
@@ -29,18 +29,19 @@
     transition: background-color 0.25s ease;
   }
   .dark body { @apply text-slate-100; }
-  ::selection { @apply bg-indigo-100 text-indigo-900; }
-  .dark ::selection { background: rgba(99,102,241,0.35); color: #eef2ff; }
+  ::selection { background: rgba(245,158,11,0.28); color: #451a03; }
+  .dark ::selection { background: rgba(245,158,11,0.35); color: #fffbeb; }
 }
 
 /* ── CSS Custom Properties: LIGHT (default) ─────────────────── */
 :root {
-  --bg-page:          #fafafa;
+  --bg-page:          #f5f7fb;
   --bg-page-image:
+    radial-gradient(ellipse 70% 38% at 50% 0%,  rgba(245,158,11,0.07) 0%, transparent 70%),
     radial-gradient(ellipse 60% 45% at 50% 5%,  rgba(255,255,255,1) 0%, transparent 65%),
-    linear-gradient(165deg, #f8fafc 0%, #ffffff 40%, #f1f5f9 100%);
+    linear-gradient(165deg, #f4f7fc 0%, #ffffff 40%, #eaeff7 100%);
   --bg-surface-1:     #ffffff;   /* cards, tiles */
-  --bg-surface-2:     #f8fafc;   /* nested/hover fill */
+  --bg-surface-2:     #f3f6fb;   /* nested/hover fill */
   --bg-surface-3:     #ffffff;   /* modals, dropdowns */
 
   --glass-bg:         rgba(255,255,255,0.75);
@@ -56,8 +57,6 @@
   --shadow-glass:     0 1px 0 rgba(255,255,255,0.95) inset, 0 1px 3px rgba(0,0,0,0.03), 0 2px 8px rgba(0,0,0,0.02);
   --shadow-lift:      0 1px 0 rgba(255,255,255,0.95) inset, 0 8px 24px rgba(0,0,0,0.08), 0 16px 48px rgba(0,0,0,0.04);
 
-  --scorecard-silver: #64748b;
-  --scorecard-bronze: #c2410c;
 
   --ease-spring:      cubic-bezier(0.16, 1, 0.3, 1);
   --ease-back:        cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -67,16 +66,16 @@
 
 /* ── CSS Custom Properties: DARK ─────────────────────────────── */
 .dark {
-  --bg-page:          #0a0d13;
+  --bg-page:          #070b14;
   --bg-page-image:
-    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(255,255,255,0.035) 0%, transparent 65%),
-    linear-gradient(165deg, #0d1017 0%, #0a0d13 40%, #090b10 100%);
-  --bg-surface-1:     #12161f;
-  --bg-surface-2:     #171c27;
-  --bg-surface-3:     #1c2230;
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(245,158,11,0.07) 0%, transparent 68%),
+    linear-gradient(165deg, #0b1220 0%, #070b14 40%, #060912 100%);
+  --bg-surface-1:     #0e1626;
+  --bg-surface-2:     #131d31;
+  --bg-surface-3:     #19243b;
 
-  --glass-bg:         rgba(18,22,31,0.78);
-  --glass-bg-modal:   rgba(23,28,39,0.96);
+  --glass-bg:         rgba(14,22,38,0.78);
+  --glass-bg-modal:   rgba(19,29,49,0.96);
   --glass-border:     rgba(255,255,255,0.09);
 
   --border-subtle:    rgba(255,255,255,0.06);
@@ -86,8 +85,6 @@
   --shadow-glass:     0 1px 0 rgba(255,255,255,0.04) inset, 0 1px 3px rgba(0,0,0,0.3), 0 2px 8px rgba(0,0,0,0.2);
   --shadow-lift:      0 1px 0 rgba(255,255,255,0.05) inset, 0 8px 24px rgba(0,0,0,0.45), 0 16px 48px rgba(0,0,0,0.3);
 
-  --scorecard-silver: #cbd5e1;
-  --scorecard-bronze: #fb923c;
 }
 
 /* ── Sector Cards ────────────────────────────────────────── */
@@ -406,21 +403,6 @@
               0 2px 8px rgba(0,0,0,0.25);
 }
 
-/* ── Breadth bar ─────────────────────────────────────────── */
-@keyframes breadthFill {
-  from { width: 0; opacity: 0.5; }
-  to   { opacity: 1; }
-}
-.breadth-bar {
-  animation: breadthFill 0.75s var(--ease-spring) forwards 0.1s;
-}
-.breadth-track {
-  box-shadow: inset 0 1px 3px rgba(0,0,0,0.07);
-}
-.dark .breadth-track {
-  box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
-}
-
 /* ── Badges ──────────────────────────────────────────────── */
 @keyframes hotGlow {
   0%, 100% { box-shadow: 0 2px 8px rgba(239,68,68,0.15); }
@@ -438,22 +420,6 @@
 .hot-badge    { animation: hotGlow    2.5s ease-in-out infinite; }
 .rising-badge { animation: risingFloat 2.2s ease-in-out infinite; }
 .rank-change  { animation: rankPop    0.38s var(--ease-back) forwards; }
-
-/* ── Scorecard gold shine ────────────────────────────────── */
-@keyframes goldShine {
-  0%   { background-position: -200% center; }
-  100% { background-position:  200% center; }
-}
-.scorecard-gold {
-  background: linear-gradient(90deg, #b45309, #fbbf24, #f59e0b, #b45309);
-  background-size: 200% auto;
-  animation: goldShine 2.8s linear infinite;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-.scorecard-silver { color: var(--scorecard-silver); }
-.scorecard-bronze { color: var(--scorecard-bronze); }
 
 /* ── Sparklines ──────────────────────────────────────────── */
 @keyframes drawLine {
@@ -574,4 +540,22 @@
 @media (min-width: 640px), (orientation: landscape) {
   .signal-guide-overlay { align-items: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .signal-guide-panel { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))); border-radius: 20px; }
+}
+
+/* ── Landscape phones: keep content clear of the notch / home indicator ──── */
+@supports (padding: max(0px)) {
+  body {
+    padding-left:  env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+}
+
+/* ── Respect reduced-motion preferences ─────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

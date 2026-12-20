@@ -5,6 +5,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { RANGE_LABEL, computeChange } from './history'
+import { formatPrice } from './types'
+import { pipSize } from './fx-config'
 import type { HistoryPayload, HistoryRange } from './history'
 
 export type SnapshotTheme = 'dark' | 'light'
@@ -39,14 +41,14 @@ export interface Palette {
 }
 
 export const DARK: Palette = {
-  bgTop: '#0e131d', bgBottom: '#07090e',
+  bgTop: '#0f1a2e', bgBottom: '#060a14',
   text: '#f1f5f9', muted: '#8391a7', faint: '#566377',
   line: 'rgba(255,255,255,0.07)', panel: 'rgba(255,255,255,0.035)', panelBorder: 'rgba(255,255,255,0.09)',
   up: '#34d399', down: '#fb7185', flat: '#94a3b8',
   glowAlpha: 0.2, shadowGlow: true,
 }
 export const LIGHT: Palette = {
-  bgTop: '#ffffff', bgBottom: '#eef1f6',
+  bgTop: '#ffffff', bgBottom: '#e9eef7',
   text: '#0f172a', muted: '#64748b', faint: '#94a3b8',
   line: 'rgba(15,23,42,0.08)', panel: 'rgba(15,23,42,0.03)', panelBorder: 'rgba(15,23,42,0.09)',
   up: '#059669', down: '#e11d48', flat: '#64748b',
@@ -127,34 +129,33 @@ export function fmtSigned(v: number, digits: number, suffix = ''): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}${suffix}`
 }
 
-/** Card price: two decimals from $1 up (the app's formatPrice shows $3.720), four below $1. */
-function fmtCardPrice(price: number | null): string {
+/** Card price: a pair keeps its quote decimals (3 for JPY, 5 otherwise); anything else gets two. */
+function fmtCardPrice(price: number | null, ticker = ''): string {
   if (price === null || !Number.isFinite(price)) return '—'
-  const digits = price >= 1 ? 2 : 4
-  return `$${price.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+  return formatPrice(price, ticker)
 }
 
-/** Dollar change at the asset's own price precision ($41.72 → +$0.72, not +$0.7215). */
-function fmtMoneyChange(v: number, price: number): string {
-  const a = Math.abs(v)
-  const digits = price >= 1 ? 2 : 4
-  return `$${a.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+/** Move in pips at the pair's own pip size (+42.1 pips). */
+function fmtPipChange(v: number, ticker: string): string {
+  const pips = v / pipSize(ticker)
+  return `${pips > 0 ? '+' : pips < 0 ? '−' : ''}${Math.abs(pips).toFixed(Math.abs(pips) < 100 ? 1 : 0)} pips`
 }
 
-/** Every share card shows time in US Eastern, whatever the viewer's or the
- *  exchange's zone (reads "EST" in winter and "EDT" in summer). */
+/** Every share card shows New York time (EST or EDT, following daylight saving), whatever the
+ *  viewer's or the market's zone. */
 export const SHARE_TIME_ZONE = 'America/New_York'
 
-export function formatEasternDate(d: Date): string {
+export function formatShareDate(d: Date): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: SHARE_TIME_ZONE, month: 'short', day: 'numeric', year: 'numeric' }).format(d)
 }
 
 /** "Dec 7, 2026 at 10:18 PM EST", or null when there is no valid timestamp. */
-export function formatEasternStamp(d: Date | null | undefined): string | null {
+export function formatShareStamp(d: Date | null | undefined): string | null {
   if (!d || !Number.isFinite(d.getTime())) return null
-  return `${formatEasternDate(d)} at ${new Intl.DateTimeFormat('en-US', {
+  const time = new Intl.DateTimeFormat('en-US', {
     timeZone: SHARE_TIME_ZONE, hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-  }).format(d)}`
+  }).format(d)
+  return `${formatShareDate(d)} at ${time}`
 }
 
 function fmtDate(ts: number, range: HistoryRange, long = false): string {
@@ -196,6 +197,7 @@ export function drawBackground(ctx: Ctx, p: Palette, accent: string) {
 function drawChart(
   ctx: Ctx, p: Palette, accent: string, h: HistoryPayload | null,
   baseline: number | null, box: { x: number; y: number; w: number; h: number },
+  tickerForPrice = '',
 ) {
   // Panel
   rr(ctx, box.x, box.y, box.w, box.h, 28)
@@ -300,8 +302,8 @@ function drawChart(
     ctx.fillText(text, lx, above ? y - 22 : y + 40)
     ctx.restore()
   }
-  if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High ${fmtCardPrice(hi)}`, true)
-  if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low ${fmtCardPrice(lo)}`, false)
+  if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High ${fmtCardPrice(hi, tickerForPrice)}`, true)
+  if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low ${fmtCardPrice(lo, tickerForPrice)}`, false)
 
   // End marker
   const ex = X(t1)
@@ -366,7 +368,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   ctx.fillText(ellipsize(ctx, input.company, CW), PAD, 204)
 
   // ── Price: the hero — large and heavy, with a quieter currency sign ──────
-  const priceText = fmtCardPrice(price)
+  const priceText = fmtCardPrice(price, input.ticker)
   const numText = priceText.startsWith('$') ? priceText.slice(1) : priceText
   const hasSign = numText !== priceText
   let ps = 132
@@ -413,7 +415,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
 
     setFont(ctx, 30, 600)
     ctx.fillStyle = p.muted
-    const absText = `${change.abs < 0 ? '−' : change.abs > 0 ? '+' : ''}${fmtMoneyChange(change.abs, price ?? change.last)}`
+    const absText = `${change.abs < 0 ? '−' : change.abs > 0 ? '+' : ''}${fmtPipChange(change.abs, input.ticker).replace(/^[+−]/, '')}`
     ctx.fillText(ellipsize(ctx, `${absText}  ·  ${RANGE_LABEL[input.range]}`, CW - chipW - 24), PAD + chipW + 24, rowY + 37)
     ctx.textBaseline = 'alphabetic'
   } else {
@@ -425,11 +427,11 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   }
 
   // ── Chart ────────────────────────────────────────────────────────────────
-  drawChart(ctx, p, accent, input.history, change ? change.baseline : null, { x: PAD, y: 476, w: CW, h: 620 })
+  drawChart(ctx, p, accent, input.history, change ? change.baseline : null, { x: PAD, y: 476, w: CW, h: 620 }, input.ticker)
 
   // Preserve the provider bar timestamp for the understated footer.
   const stamp = input.history?.points.length ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : null
-  const asOf = formatEasternStamp(stamp)
+  const asOf = formatShareStamp(stamp)
 
   // ── Performance tiles ────────────────────────────────────────────────────
   const n = input.perf.length || 1
@@ -464,7 +466,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   ctx.fillStyle = p.faint
   setFont(ctx, 19, 500)
   ctx.textAlign = 'right'
-  ctx.fillText('Delayed data · Not investment advice', SNAPSHOT_W - PAD, 1308)
+  ctx.fillText('Delayed data · Not financial advice', SNAPSHOT_W - PAD, 1308)
   ctx.textAlign = 'left'
 
   return new Promise<Blob>((resolve, reject) => {

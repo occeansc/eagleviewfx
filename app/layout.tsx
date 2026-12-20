@@ -6,7 +6,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title:       { default: 'EagleViewFX', template: '%s · EagleViewFX' },
-  description: 'Currency strength rankings — 1W · 1M · 3M · YTD',
+  description: 'Currency strength, pair screener and FX sessions, from 1D to 5Y',
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0f172a',
+  themeColor: '#0b1220',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -48,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="antialiased font-sans pb-20 sm:pb-0 min-h-dvh">
+      <body className="antialiased font-sans pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-0 min-h-dvh">
         <ThemeProvider>
           <Nav />
           {children}

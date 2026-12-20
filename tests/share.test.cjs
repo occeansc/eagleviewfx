@@ -5,21 +5,13 @@ const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
-function load(relative, deps = {}) {
-  const filename = path.join(root, relative)
-  const { outputText } = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    fileName: filename, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  })
-  const module = { exports: {} }
-  new Function('require', 'module', 'exports', outputText)(name => deps[name] ?? require(name), module, module.exports)
-  return module.exports
-}
+const { load } = require('./load.cjs')
 test('share renderer omits the removed dashboard-return disclaimer', () => {
   const source = fs.readFileSync(path.join(root, 'lib/shareSnapshot.ts'), 'utf8')
   assert.doesNotMatch(source, /Stored dashboard returns|May differ from chart period/)
   assert.doesNotMatch(source, /Yahoo bar|Price change, not total return|tracked\(ctx, 'EAGLEVIEW'|input\.siteLabel,/)
   assert.match(source, /asOf \?\? 'Timestamp unavailable', 450\), PAD, 1308/)
-  assert.match(source, /Delayed data · Not investment advice/)
+  assert.match(source, /Delayed data · Not financial advice/)
 })
 
 const history = load('lib/history.ts')
@@ -31,7 +23,7 @@ test('all eight fixed provider intervals; YTD includes previous December; strict
   for (const r of HISTORY_RANGES) { assert.ok(RANGE_QUERY[r].range && RANGE_QUERY[r].interval); assert.ok(RANGE_LABEL[r]); assert.ok(isHistoryRange(r)) }
   assert.equal(RANGE_QUERY.YTD.range, '2y')
   for (const r of ['10Y', '__proto__', undefined]) assert.equal(isHistoryRange(r), false)
-  for (const s of ['AAPL', 'BRK-B', 'BTC-USD']) assert.ok(isHistorySymbol(s))
+  for (const s of ['EURUSD', 'BTC-USD', 'DX-Y.NYB']) assert.ok(isHistorySymbol(s))
   for (const s of ['../../etc', 'https://evil', 'A?x', 'A%2fB', 'A'.repeat(13), '', '^GSPC']) assert.equal(isHistorySymbol(s), false)
 })
 test('parser filters invalid closes, sorts/deduplicates bars; quote cannot diverge from line', () => {
@@ -42,7 +34,7 @@ test('parser filters invalid closes, sorts/deduplicates bars; quote cannot diver
   assert.equal(out.timezone, 'America/New_York')
 })
 test('reject mismatched identity/currency/timezone/errors/malformed and unbounded data', () => {
-  for (const value of [null, {}, chart([1], [10]), chart([1, 2], [null, null]), chart([1, 2], [10]), chart([1, 2], [10, 12], { symbol: 'MSFT' }), chart([1, 2], [10, 12], { currency: 'GBP' }), chart([1, 2], [10, 12], { exchangeTimezoneName: 'Bad/Zone' }), chart([1, 2], [10, 12], { symbol: {} }), chart(Array(20001).fill(1), Array(20001).fill(1))]) assert.equal(parseYahooChart(value, 'AAPL', '1M'), null)
+  for (const value of [null, {}, chart([1], [10]), chart([1, 2], [null, null]), chart([1, 2], [10]), chart([1, 2], [10, 12], { symbol: 'MSFT' }), chart([1, 2], [10, 12], { exchangeTimezoneName: 'Bad/Zone' }), chart([1, 2], [10, 12], { symbol: {} }), chart(Array(20001).fill(1), Array(20001).fill(1))]) assert.equal(parseYahooChart(value, 'AAPL', '1M'), null)
   const value = chart([1, 2], [10, 12]); value.chart.error = { code: 'Error' }
   assert.equal(parseYahooChart(value, 'AAPL', '1M'), null)
 })
@@ -81,20 +73,21 @@ test('sampling is strictly bounded and retains first/last/high/low', () => {
   }
 })
 function route() { return load('app/api/history/[symbol]/route.ts', { '@/lib/history': history }) }
-const request = (symbol = 'AAPL', query = 'range=3M') => [new Request(`http://localhost/api/history/${symbol}?${query}`), { params: { symbol } }]
+const FX = { symbol: 'EURUSD=X', currency: 'USD' }
+const request = (symbol = 'EURUSD', query = 'range=3M') => [new Request(`http://localhost/api/history/${symbol}?${query}`), { params: { symbol } }]
 test('real GET rejects invalid/unbounded/duplicate/unknown parameters before network', async () => {
   const original = global.fetch; global.fetch = () => { throw Error('Network forbidden') }
   try {
     const { GET } = route()
-    for (const args of [request('../bad'), request('ß'), request('AAPL', 'range=10Y'), request('AAPL', 'range=1D&range=1M'), request('AAPL', 'host=evil'), request('AAPL', `range=${'x'.repeat(600)}`)]) assert.equal((await GET(...args)).status, 400)
+    for (const args of [request('../bad'), request('ß'), request('AAPL'), request('EURUSD', 'range=10Y'), request('EURUSD', 'range=1D&range=1M'), request('EURUSD', 'host=evil'), request('EURUSD', `range=${'x'.repeat(600)}`)]) assert.equal((await GET(...args)).status, 400)
   } finally { global.fetch = original }
 })
 test('real GET fixed-host fetch, redirect denial, coalescing, warm cache and 502 isolation', async () => {
   const original = global.fetch; let calls = 0
   global.fetch = async (url, opts) => {
-    calls++; assert.equal(new URL(url).hostname, 'query1.finance.yahoo.com'); assert.equal(opts.redirect, 'error'); assert.equal(opts.cache, 'no-store'); assert.ok(opts.signal)
+    calls++; assert.equal(new URL(url).hostname, 'query1.finance.yahoo.com'); assert.match(new URL(url).pathname, /EURUSD%3DX$/); assert.equal(opts.redirect, 'error'); assert.equal(opts.cache, 'no-store'); assert.ok(opts.signal)
     await new Promise(r => setTimeout(r, 5))
-    return Response.json(chart([1, 2], [10, 12]))
+    return Response.json(chart([1, 2], [10, 12], FX))
   }
   try {
     const { GET } = route()
@@ -103,7 +96,7 @@ test('real GET fixed-host fetch, redirect denial, coalescing, warm cache and 502
     assert.equal((await a.json()).price, 12)
     const cached = await GET(...request()); assert.equal(cached.headers.get('X-Cache'), 'HIT'); assert.equal(calls, 1)
     global.fetch = async () => new Response('unavailable', { status: 429 })
-    const failed = await GET(...request('FAIL')); assert.equal(failed.status, 502); assert.equal(failed.headers.get('Cache-Control'), 'no-store')
+    const failed = await GET(...request('GBPUSD')); assert.equal(failed.status, 502); assert.equal(failed.headers.get('Cache-Control'), 'no-store')
   } finally { global.fetch = original }
 })
 test('provider timeout aborts both attempts instead of hanging', async () => {
@@ -121,19 +114,31 @@ test('provider timeout aborts both attempts instead of hanging', async () => {
 test('unique concurrent requests are bounded; saturation returns noncached 503', async () => {
   const original = global.fetch
   const releases = []
-  global.fetch = async () => new Promise(resolve => releases.push(() => resolve(Response.json(chart([1, 2], [10, 12])))))
+  global.fetch = async () => new Promise(resolve => releases.push(() => resolve(Response.json(chart([1, 2], [10, 12], { symbol: 'OTHER' })))))
   try {
     const { GET } = route()
-    const tasks = Array.from({ length: 16 }, (_, i) => GET(...request(`A${i}`)))
-    const busy = await GET(...request('EXTRA'))
+    const ranges = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y']
+    const keys = ['EURUSD', 'GBPUSD'].flatMap(sym => ranges.map(r => [sym, `range=${r}`]))
+    const tasks = keys.map(([sym, q]) => GET(...request(sym, q)))
+    const busy = await GET(...request('USDJPY'))
     assert.equal(busy.status, 503)
     assert.equal(busy.headers.get('Cache-Control'), 'no-store')
-    // Fixtures use AAPL identity, deliberately rejected for A0..A15. Release
+    // Fixtures carry a different identity, deliberately rejected. Release
     // both host attempts, then verify every pending request terminates.
     releases.splice(0).forEach(release => release())
     await new Promise(resolve => setImmediate(resolve))
     releases.splice(0).forEach(release => release())
     assert.ok((await Promise.all(tasks)).every(r => r.status === 502))
+  } finally { global.fetch = original }
+})
+test('only pairs and Market Pulse symbols are served, and answers are edge-cacheable', async () => {
+  const original = global.fetch
+  global.fetch = async () => Response.json(chart([1, 2], [10, 12], { symbol: 'GBPJPY=X' }))
+  try {
+    const res = await route().GET(...request('GBPJPY'))
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('Cache-Control'), /s-maxage=300/)
+    assert.equal((await route().GET(...request('MSFT'))).status, 400)
   } finally { global.fetch = original }
 })
 test('real GET refuses oversized advertised and streamed provider bodies', async () => {

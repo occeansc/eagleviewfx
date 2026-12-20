@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import ThemeToggle from './ThemeToggle'
+import { APP_VERSION } from '@/lib/version'
 import { EagleIcon, HomeIcon, GridIcon, SearchIcon, BookmarkIcon, CalendarIcon } from './Icons'
 
 const TABS = [
@@ -14,25 +15,15 @@ const TABS = [
   { href: '/watchlist', label: 'Watchlist', Icon: BookmarkIcon },
 ]
 
-const CACHE_KEY  = 'eagleview-sentiment'
-const CACHE_TIME = 'eagleview-sentiment-time'
+const CACHE_KEY  = 'eagleviewfx-sentiment-v2'
 const CACHE_TTL  = 300_000 // 5 min — aligns with price-page revalidate = 300
-const REFRESH_KEY = 'eagleview-last-visibility-refresh'
+const REFRESH_KEY = 'eagleviewfx-last-visibility-refresh'
 const REFRESH_TTL = 300_000 // avoid a forced refresh on every app open/page resume
 
-const PERIOD_FIELDS = {
-  '1D':  'day_pct',
-  '1W':  'week_pct',
-  '1M':  'month_pct',
-  '3M':  'quarter_pct',
-  '6M':  'half_year_pct',
-  'YTD': 'ytd_pct',
-  '1Y':  'year_pct',
-  '5Y':  'five_year_pct',
-} as const
+const NAV_PERIODS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y'] as const
 
-type NavPeriod = keyof typeof PERIOD_FIELDS
-const PERIOD_SET = new Set<NavPeriod>(Object.keys(PERIOD_FIELDS) as NavPeriod[])
+type NavPeriod = typeof NAV_PERIODS[number]
+const PERIOD_SET = new Set<NavPeriod>(NAV_PERIODS)
 
 function parsePeriod(value: string | null): NavPeriod {
   return value && PERIOD_SET.has(value as NavPeriod) ? value as NavPeriod : '1D'
@@ -49,10 +40,8 @@ export default function Nav() {
   const path   = usePathname()
   const router = useRouter()
   const [period, setPeriod] = useState<NavPeriod>('1D')
-  const periodField  = PERIOD_FIELDS[period]
-  const cacheKey     = `${CACHE_KEY}-${period}`
-  const cacheTimeKey = `${CACHE_TIME}-${period}`
-  const [sentiment, setSentiment] = useState<Sentiment>(null)
+  const [sentiments, setSentiments] = useState<Record<string, Exclude<Sentiment, null>> | null>(null)
+  const sentiment: Sentiment = sentiments?.[period] ?? null
 
   // Warm route bundles after first paint so switching tabs feels instant.
   useEffect(() => {
@@ -101,30 +90,26 @@ export default function Nav() {
     }
   }, [router])
 
+  // One small request covers every period; the last answer is kept for five minutes.
   useEffect(() => {
-    setSentiment(null)
+    let active = true
     try {
-      const cached   = localStorage.getItem(cacheKey)
-      const cachedAt = localStorage.getItem(cacheTimeKey)
-      const fresh    = cachedAt && Date.now() - Number(cachedAt) < CACHE_TTL
-      if (cached && fresh) { setSentiment(cached as Sentiment); return }
+      const saved = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')
+      if (saved?.periods) {
+        setSentiments(saved.periods)
+        if (Date.now() - Number(saved.at) < CACHE_TTL) return
+      }
     } catch { /* localStorage unavailable */ }
-
-    // Fetch the same period field the dashboard is showing, so the nav
-    // accent follows the current timeframe instead of being pinned to YTD.
-    fetch('/api/holdings').then(r=>r.json()).then(({ sectors: data }) => {
-        if (!data?.length) return
-        const rows = data as Array<Record<typeof periodField, number | null>>
-        const pos  = rows.filter(s => (s[periodField] ?? 0) > 0).length
-        const neg  = rows.filter(s => (s[periodField] ?? 0) < 0).length
-        const result: Sentiment = pos > neg ? 'bull' : neg > pos ? 'bear' : 'neutral'
-        setSentiment(result)
-        try {
-          localStorage.setItem(cacheKey,     result)
-          localStorage.setItem(cacheTimeKey, String(Date.now()))
-        } catch { /* localStorage unavailable */ }
+    fetch('/api/sentiment')
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error('bad status'))))
+      .then(({ periods }) => {
+        if (!active || !periods) return
+        setSentiments(periods)
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ periods, at: Date.now() })) } catch { /* ignore */ }
       })
-  }, [periodField, cacheKey, cacheTimeKey])
+      .catch(() => { /* keep the last saved reading */ })
+    return () => { active = false }
+  }, [])
 
   // Accent colours — null (loading) uses slate, not purple.
   // Desktop keeps the active pill neutral; only the small menu icon is dynamic.
@@ -160,7 +145,7 @@ export default function Nav() {
             </div>
             {/* No purple anywhere — hover stays in slate family */}
             <span className="font-bold tracking-tight text-[15px] bg-gradient-to-r from-slate-900 to-slate-600 dark:from-slate-100 dark:to-slate-400 bg-clip-text text-transparent group-hover:from-slate-700 group-hover:to-slate-500 dark:group-hover:from-slate-200 dark:group-hover:to-slate-500 transition-all">
-              EagleViewFX
+              EagleView<span className="bg-gradient-to-b from-gold-400 to-gold-600 bg-clip-text text-transparent">FX</span>
             </span>
           </Link>
 
@@ -190,7 +175,7 @@ export default function Nav() {
         <div className="flex items-center gap-3">
           <ThemeToggle />
           <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 bg-slate-100/60 dark:bg-white/10 px-2.5 py-1 rounded-full border border-slate-200/50 dark:border-white/20 tracking-wide">
-            V3.0.0
+            V{APP_VERSION}
           </span>
         </div>
       </nav>

@@ -1,16 +1,16 @@
 import type { Benchmark, Period } from './types'
 import { getPeriodValue, PERIOD_LABELS } from './types'
 import { SECTOR_PERIODS, drawBars, drawCardHeader } from './sectorSnapshot'
-import { SNAPSHOT_W, SNAPSHOT_H, DARK, LIGHT, drawBackground, setFont, fitSize, ellipsize, fmtSigned, rr, formatEasternStamp } from './shareSnapshot'
+import { SNAPSHOT_W, SNAPSHOT_H, DARK, LIGHT, drawBackground, setFont, fitSize, ellipsize, fmtSigned, rr, formatShareStamp } from './shareSnapshot'
 import type { SnapshotTheme } from './shareSnapshot'
 
 export const BENCHMARK_META: Record<string, { name: string; unit: string; dollars: boolean }> = {
   '^GSPC': { name: 'S&P 500', unit: 'Index level', dollars: false },
   '^IXIC': { name: 'Nasdaq', unit: 'Index level', dollars: false },
-  '^DJI': { name: 'Dow', unit: 'Index level', dollars: false },
-  EFA: { name: 'Intl Dev', unit: 'ETF price · USD', dollars: true },
   'BTC-USD': { name: 'BTC', unit: 'Bitcoin price · USD', dollars: true },
   'DX-Y.NYB': { name: 'DXY', unit: 'Index level', dollars: false },
+  'CL=F': { name: 'WTI', unit: 'Crude oil · USD per barrel', dollars: true },
+  'GC=F': { name: 'Gold', unit: 'Gold · USD per ounce', dollars: true },
 }
 export const finiteBenchmarkValue = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -70,7 +70,7 @@ export function renderBenchmarkSnapshot(input: ReturnType<typeof buildBenchmarkS
   drawBars(ctx, p, accent, input.returns, { x: pad, y: 568, w: width, h: 664 }, true)
   ctx.fillStyle = p.line; ctx.fillRect(pad, 1262, width, 2)
   setFont(ctx, 19, 500); ctx.fillStyle = p.faint
-  ctx.fillText(ellipsize(ctx, formatEasternStamp(input.asOf) ?? 'Data timestamp unavailable', 500), pad, 1308)
-  ctx.textAlign = 'right'; ctx.fillText('Delayed data · Not investment advice', SNAPSHOT_W - pad, 1308)
+  ctx.fillText(ellipsize(ctx, formatShareStamp(input.asOf) ?? 'Data timestamp unavailable', 500), pad, 1308)
+  ctx.textAlign = 'right'; ctx.fillText('Delayed data · Not financial advice', SNAPSHOT_W - pad, 1308)
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create image')), 'image/png'))
 }

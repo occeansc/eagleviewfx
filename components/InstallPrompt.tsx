@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { EagleIcon, CloseIcon, ShareIcon, PlusSquareIcon } from './Icons'
 
-const DISMISS_KEY     = 'eagleview-install-dismissed-at'
+const DISMISS_KEY     = 'eagleviewfx-install-dismissed-at'
 const DISMISS_DAYS    = 14
 const SHOW_DELAY_MS   = 1800
 
@@ -85,7 +85,7 @@ export default function InstallPrompt() {
 
   return (
     <div
-      className="install-banner fixed bottom-[76px] sm:bottom-5 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-80 z-40"
+      className="install-banner fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-80 z-40"
       role="dialog"
       aria-label="Install EagleViewFX"
     >
@@ -106,7 +106,7 @@ export default function InstallPrompt() {
             </p>
           ) : (
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-              Add to your home screen for a faster, full-screen experience — no app store needed.
+              Add to your home screen for a faster, full-screen experience.
             </p>
           )}
 

@@ -3,12 +3,11 @@
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalScrollLock } from '@/lib/modalScroll'
-import { AwardIcon, CloseIcon, FlameIcon, TrendingDownIcon, TrendingUpIcon } from './Icons'
+import { CloseIcon, FlameIcon, TrendingDownIcon, TrendingUpIcon } from './Icons'
 
 type SignalTerm = { key: string; Icon: typeof FlameIcon; iconClass: string; label: string; def: string }
 interface BadgeLegendProps {
   showHot: boolean; showRising: boolean; showFalling: boolean
-  showGold: boolean; showSilver: boolean; showBronze: boolean
   open: boolean; onClose: () => void
   onOpen: (event: MouseEvent<HTMLButtonElement>) => void
   guideId: string
@@ -77,8 +76,8 @@ function GuideDialog({ terms, guideId, onClose, returnFocus }: {
         <div className="signal-guide-body space-y-5 px-5 py-5 text-xs leading-relaxed">
           <section className="space-y-3">
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Reading the market</h3>
-            <p><span className="font-semibold text-slate-800 dark:text-slate-200">Leadership (YTD).</span> Of the top seven YTD sectors, four or more in EagleView’s growth group means Risk-ON; four or more in its defensive group means Risk-OFF. Otherwise, Mixed.</p>
-            <p><span className="font-semibold text-slate-800 dark:text-slate-200">Breadth.</span> Up/down counts follow your selected timeframe. Mixed describes leadership, not a mix of gains and losses—all sectors can be up.</p>
+            <p><span className="font-semibold text-slate-800 dark:text-slate-200">Risk regime.</span> Risk-ON when the average of AUD and CAD beats JPY over both 1M and 3M; Risk-OFF when JPY beats them over both. Otherwise, Mixed.</p>
+            <p><span className="font-semibold text-slate-800 dark:text-slate-200">Currency strength.</span> Each currency is the equal-weighted average of its moves against the other five, over the selected timeframe.</p>
           </section>
           {terms.length > 0 && <section className="border-t border-slate-200/70 pt-4 dark:border-white/10">
             <h3 className="mb-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Visible badges</h3>
@@ -87,37 +86,24 @@ function GuideDialog({ terms, guideId, onClose, returnFocus }: {
               <div><dt className="font-semibold text-slate-800 dark:text-slate-200">{label}</dt><dd className="mt-0.5">{def}</dd></div>
             </div>)}</dl>
           </section>}
-          {terms.some(term => ['gold', 'silver', 'bronze'].includes(term.key)) && <p className="border-t border-slate-200/70 pt-4 dark:border-white/10">Medal badges measure relative performance against the S&amp;P 500 across 1M, 3M, 6M, and YTD.</p>}
         </div>
       </section>
     </div>, document.body)
 }
 
-export default function BadgeLegend({ showHot, showRising, showFalling, showGold, showSilver, showBronze, open, onOpen, onClose, guideId, returnFocus }: BadgeLegendProps) {
+export default function BadgeLegend({ showHot, showRising, showFalling, open, onOpen, onClose, guideId, returnFocus }: BadgeLegendProps) {
   const terms: SignalTerm[] = [
     showHot ? {
       key: 'hot', Icon: FlameIcon, iconClass: 'text-orange-500',
-      label: 'Hot', def: 'Top two sectors in the selected timeframe.',
+      label: 'Hot', def: 'Top two currencies in the selected timeframe.',
     } : null,
     showRising ? {
       key: 'rising', Icon: TrendingUpIcon, iconClass: 'text-sky-500',
-      label: 'Rising', def: 'Climbed five or more ranks since the last sync.',
+      label: 'Rising', def: 'Climbed five or more ranks since the previous session.',
     } : null,
     showFalling ? {
       key: 'falling', Icon: TrendingDownIcon, iconClass: 'text-rose-500 dark:text-rose-400',
-      label: 'Falling', def: 'Dropped five or more ranks since the last sync.',
-    } : null,
-    showGold ? {
-      key: 'gold', Icon: AwardIcon, iconClass: 'text-amber-500',
-      label: 'Gold', def: 'Outperformed the S&P 500 across 1M, 3M, 6M, and YTD.',
-    } : null,
-    showSilver ? {
-      key: 'silver', Icon: AwardIcon, iconClass: 'text-slate-400 dark:text-slate-500',
-      label: 'Silver', def: 'Outperformed the S&P 500 in three of four medium- and long-term periods.',
-    } : null,
-    showBronze ? {
-      key: 'bronze', Icon: AwardIcon, iconClass: 'text-orange-400/80',
-      label: 'Bronze', def: 'Outperformed the S&P 500 in two of four medium- and long-term periods.',
+      label: 'Falling', def: 'Dropped five or more ranks since the previous session.',
     } : null,
   ].filter((term): term is SignalTerm => term !== null)
 

@@ -5,8 +5,9 @@ import dynamic                          from 'next/dynamic'
 import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { useHorizontalSwipe } from '@/lib/swipe'
 import { createPortal }                  from 'react-dom'
-import type { SectorHolding }            from '@/lib/types'
-import { formatPrice }                   from '@/lib/types'
+import type { SectorHolding, Period }    from '@/lib/types'
+import { formatPrice, formatPct, formatPips, heatNorm, pipsFromPct } from '@/lib/types'
+import { APP_VERSION }                   from '@/lib/version'
 import { BookmarkIcon, CloseIcon, ShareIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons'
 import TickerKeyStats                    from './TickerKeyStats'
 import { useTheme }                      from './ThemeProvider'
@@ -44,7 +45,7 @@ const clientCache = new Map<string, TickerInfo>()
 // expiration for the lifetime of the browser session, so a ticker viewed
 // before this change would otherwise stay permanently stuck with an old,
 // incomplete cached shape no matter what the server now returns.
-const CLIENT_CACHE_VERSION = 'v4'
+const CLIENT_CACHE_VERSION = 'v5'
 
 /* ── Tile palette — consistent with HeatmapClient ──────────────────────── */
 type Pal = { bg: string; text: string; muted: string }
@@ -66,8 +67,8 @@ function pal(pct: number | null, isDark: boolean): Pal {
   // the 4 weak/neutral tiers change: light pastels become dark, low-alpha
   // tinted surfaces with bright readable text instead of standing out as
   // jarring bright squares against the dark modal.
-  if (pct === null)             return { bg: '#171c27', text: '#64748b', muted: '#475569' }
-  if (pct > -0.5 && pct < 0.5) return { bg: '#1c2230', text: '#94a3b8', muted: '#64748b' }
+  if (pct === null)             return { bg: '#131d31', text: '#64748b', muted: '#475569' }
+  if (pct > -0.5 && pct < 0.5) return { bg: '#19243b', text: '#94a3b8', muted: '#64748b' }
   if (pct >= 20)  return { bg: '#14532d', text: '#ffffff', muted: '#86efac' }
   if (pct >= 10)  return { bg: '#15803d', text: '#ffffff', muted: '#d1fae5' }
   if (pct >=  3)  return { bg: '#22c55e', text: '#ffffff', muted: '#dcfce7' }
@@ -78,19 +79,9 @@ function pal(pct: number | null, isDark: boolean): Pal {
   return                 { bg: '#2d1417', text: '#fb7185', muted: '#f43f5e' }
 }
 
-function fmt(v: number | null, digits = 1) {
-  if (v === null) return '—'
-  return `${v > 0 ? '+' : ''}${v.toFixed(digits)}%`
-}
+const fmt = formatPct
 
-function fmtEmployees(n: number | null): string | null {
-  if (!n) return null
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M employees`
-  if (n >= 1_000)     return `${Math.round(n / 1_000)}K employees`
-  return `${n} employees`
-}
-
-const TILES: { label: string; key: keyof SectorHolding }[] = [
+const TILES: { label: Period; key: keyof SectorHolding }[] = [
   { label: '1D',  key: 'day_pct'       },
   { label: '1W',  key: 'week_pct'      },
   { label: '1M',  key: 'month_pct'     },
@@ -127,7 +118,7 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
     return () => parent.removeAttribute('inert')
   }, [shareOpen])
 
-  /* Fetch company info — check client cache first */
+  /* Fetch pair stats — check client cache first */
   useEffect(() => {
     let active = true
     const controller = new AbortController()
@@ -144,11 +135,11 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
     setLoading(true)
     setInfo(null)
 
-    fetch(`/api/ticker-info/${ticker}?company=${encodeURIComponent(holding.company_name)}`, { signal: controller.signal })
-      .then(r => r.json())
+    fetch(`/api/ticker-info/${ticker}`, { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
       .then((data: TickerInfo) => {
         if (!active) return
-        clientCache.set(cacheKey, data)   // warm the module-level cache
+        if (data.stats) clientCache.set(cacheKey, data)   // cache only complete answers, so a provider blip can retry
         setInfo(data)
         setLoading(false)
       })
@@ -211,10 +202,10 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
   const hasYtd   = holding.ytd_pct !== null
   const pos      = hasYtd && holding.ytd_pct! >= 0
   const neutral  = !hasYtd
-  const price    = formatPrice(holding.price ?? null)
+  const price    = formatPrice(holding.price ?? null, holding.ticker)
   const saved    = isPinned(holding.ticker)
   const ytdAbs   = Math.abs(holding.ytd_pct ?? 0)
-  const alpha    = hasYtd ? Math.min(0.08 + (ytdAbs / 100) * 0.16, 0.22) : 0
+  const alpha    = hasYtd ? Math.min(0.08 + Math.min(ytdAbs / 10, 1) * 0.14, 0.22) : 0
   const gradRgb  = neutral ? '148,163,184' : pos ? '16,185,129' : '244,63,94'
   const headerBg = `linear-gradient(180deg, rgba(${gradRgb},${alpha}) 0%, rgba(255,255,255,0) 100%)`
 
@@ -228,7 +219,7 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
       style={{ zIndex: 10001 }}
       onClick={e => { if (e.target === overlayRef.current) onClose() }}
     >
-      <div ref={sheetRef} role="dialog" aria-modal={!shareOpen || undefined} aria-label={`${holding.ticker} asset`} className="modal-sheet w-full sm:max-w-lg sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden bg-white dark:bg-slate-900">
+      <div ref={sheetRef} role="dialog" aria-modal={!shareOpen || undefined} aria-label={`${holding.ticker} pair`} className="modal-sheet w-full sm:max-w-lg sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden bg-white dark:bg-slate-900">
         <div ref={contentRef} className="flex flex-col min-h-0 flex-1">
 
         {/* ── Gradient header ── */}
@@ -292,8 +283,9 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
               {TILES.map(({ label, key }) => {
                 const v       = holding[key] as number | null
                 const pending = v === null
-                const p       = pal(v, isDark)
+                const p       = pal(heatNorm(v, label), isDark)
                 const formatted = fmt(v)
+                const pips = formatPips(pipsFromPct(holding.price, v, holding.pip))
                 // Shrink font for large numbers (>6 chars) to prevent overflow
                 const numSize = formatted.length > 7 ? 'text-[13px]' : formatted.length > 5 ? 'text-[15px]' : 'text-[17px]'
 
@@ -335,6 +327,11 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
                     >
                       {formatted}
                     </span>
+                    {pips !== '—' && (
+                      <span className="mt-1.5 text-[10px] font-semibold tabular-nums leading-none" style={{ color: p.muted }}>
+                        {pips}
+                      </span>
+                    )}
                   </div>
                 )
               })}
@@ -366,26 +363,16 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
                 </p>
                 {/* Chips row */}
                 <div className="flex flex-wrap gap-2 mt-3">
-                  {info.industry && (
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-white/10 px-2.5 py-1 rounded-full border border-slate-200/60 dark:border-white/20">
-                      {info.industry}
+                  {[info.kind, `1 pip = ${info.pip}`, ...info.sessions].map(chip => (
+                    <span key={chip} className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-white/10 px-2.5 py-1 rounded-full border border-slate-200/60 dark:border-white/20">
+                      {chip}
                     </span>
-                  )}
-                  {info.country && (
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-white/10 px-2.5 py-1 rounded-full border border-slate-200/60 dark:border-white/20">
-                      {info.country}
-                    </span>
-                  )}
-                  {fmtEmployees(info.employees) && (
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-white/10 px-2.5 py-1 rounded-full border border-slate-200/60 dark:border-white/20">
-                      {fmtEmployees(info.employees)}
-                    </span>
-                  )}
+                  ))}
                 </div>
               </>
             ) : (
               <p className="text-[12px] text-slate-400 dark:text-slate-500 italic">
-                Company info unavailable for {holding.ticker}.
+                Pair details unavailable for {holding.ticker} right now.
               </p>
             )}
           </div>
@@ -394,14 +381,14 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
         </div>{/* end swipe-animated content */}
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-white/10 bg-white/90 dark:bg-slate-900/90 shrink-0 flex items-center justify-between">
+        <div className="px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-white/10 bg-white/90 dark:bg-slate-900/90 shrink-0 flex items-center justify-between">
           {pager && pager.total > 0 ? (
             <div className="flex items-center gap-0.5 -ml-1.5" data-testid="ticker-pager">
               <button
                 type="button"
                 onClick={goPrev}
                 className="w-7 h-7 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-                aria-label={pager.onPrev ? 'Previous asset' : 'Back to sector'}
+                aria-label={pager.onPrev ? 'Previous pair' : 'Back to currency'}
               >
                 <ChevronLeftIcon size={14} />
               </button>
@@ -413,27 +400,17 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
                 onClick={goNext}
                 disabled={shareOpen || !pager.onNext}
                 className="w-7 h-7 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-                aria-label="Next asset"
+                aria-label="Next pair"
               >
                 <ChevronRightIcon size={14} />
               </button>
             </div>
           ) : (
             <p className="text-[10px] text-slate-400 dark:text-slate-500">
-              EagleViewFX v3.0.0
+              EagleViewFX v{APP_VERSION}
             </p>
           )}
           <div className="flex items-center gap-3">
-            {info?.website && (
-              <a
-                href={info.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10px] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline underline-offset-2 transition-colors"
-              >
-                Website ↗
-              </a>
-            )}
             <button
               ref={shareTriggerRef}
               onClick={e => { e.stopPropagation(); setShareOpen(true) }}
