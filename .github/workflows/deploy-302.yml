@@ -13,19 +13,35 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Inspect package
+      - name: Apply changed files
         run: |
-          ls -lh eagleviewfx-3.0.2-changed.zip
+          set -eux
           unzip -l eagleviewfx-3.0.2-changed.zip
           rm -rf /tmp/pkg && mkdir -p /tmp/pkg
           unzip -q eagleviewfx-3.0.2-changed.zip -d /tmp/pkg
-          echo '--- FILES ---'
-          find /tmp/pkg -type f | sort
-          echo '--- NOTES ---'
-          find /tmp/pkg -maxdepth 4 -type f \( -iname '*notes*' -o -iname 'readme*' -o -iname '*.md' -o -iname '*.txt' \) | sort | while read f; do echo "===== $f"; head -c 8000 "$f"; echo; done
-          echo '--- PATCHES ---'
-          find /tmp/pkg -type f -name '*.patch' | sort | while read f; do echo "===== $f"; git apply --stat "$f" || true; head -n 80 "$f"; done
-          echo '--- BUNDLES ---'
-          find /tmp/pkg -type f -name '*.bundle' | sort | while read f; do echo "===== $f"; git bundle list-heads "$f" || true; done
-          echo '--- VERSIONS ---'
-          grep -RInE '3\.0\.[12]' /tmp/pkg --exclude=package-lock.json --exclude='*.patch' --exclude='*.bundle' | head -n 120 || true
+          test -d /tmp/pkg/eagleviewfx-302
+          cp -a /tmp/pkg/eagleviewfx-302/. .
+          rm -f eagleviewfx-3.0.2-changed.zip .github/workflows/deploy-302.yml
+          test -f .github/workflows/sync-fx.yml
+          grep -n '"version"' package.json
+          grep -q '"version": "3.0.2"' package.json
+          git status --short
+          git diff --stat
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Test and build
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git diff --cached --stat
+          git commit -m 'EagleViewFX 3.0.2'
+          git push origin HEAD:main
