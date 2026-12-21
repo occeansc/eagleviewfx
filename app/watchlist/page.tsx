@@ -43,7 +43,7 @@ export default function WatchlistPage() {
     }
     // Last saved rows are shown straight away; a fresh fetch replaces them.
     let saved: WatchlistHolding[] | null = null
-    try { saved = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')?.rows ?? null } catch { /* ignore */ }
+    try { saved = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')?.rows ?? null } catch {  }
     if (Array.isArray(saved) && saved.length) { setHoldings(saved); setLoading(false) } else setLoading(true)
     setFailed(false)
 
@@ -54,7 +54,7 @@ export default function WatchlistPage() {
         if (!active) return
         if (!Array.isArray(data)) throw new Error('bad payload')
         setHoldings(data as WatchlistHolding[])
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ rows: data, at: Date.now() })) } catch { /* ignore */ }
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ rows: data, at: Date.now() })) } catch {  }
         setLoading(false)
       })
       .catch(() => { if (active) { setFailed(true); setLoading(false) } })

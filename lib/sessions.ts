@@ -6,8 +6,8 @@
 export interface SessionDef {
   name:  'Sydney' | 'Tokyo' | 'London' | 'New York'
   tz:    string
-  open:  number          // local hour
-  close: number          // local hour
+  open:  number
+  close: number
   pairs: string[]
 }
 
@@ -125,7 +125,6 @@ export function nextOverlap(a: SessionDef, b: SessionDef, now: Date): (Window & 
   return best ? { ...best, active: t >= best.start.getTime() } : null
 }
 
-/** "2h 10m", "45m", "3d 4h". */
 export function formatCountdown(ms: number): string {
   const mins = Math.max(0, Math.round(ms / 60_000))
   const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60
@@ -134,7 +133,6 @@ export function formatCountdown(ms: number): string {
   return `${m}m`
 }
 
-/** "14:00" in a time zone, 24 h. */
 export function formatClock(date: Date, tz: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)
 }

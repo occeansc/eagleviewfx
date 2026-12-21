@@ -38,10 +38,10 @@ test('London / New York overlap is 5 h in the gap weeks and 4 h otherwise, in Ne
 
 test('Sydney opens on the previous afternoon in New York and shifts with Australian daylight saving', () => {
   const find = (d, iso) => S.sessionWindows(by('Sydney'), new Date(d)).find(x => x.start.toISOString().startsWith(iso))
-  const summer = find('2026-12-15T00:00:00Z', '2026-12-14')   // Tue 15 Dec 08:00 AEDT
+  const summer = find('2026-12-15T00:00:00Z', '2026-12-14')
   assert.equal(summer.start.toISOString(), '2026-12-14T21:00:00.000Z')
   assert.equal(clock(summer.start), '16:00')
-  const winter = find('2026-07-15T00:00:00Z', '2026-07-14')   // Wed 15 Jul 08:00 AEST
+  const winter = find('2026-07-15T00:00:00Z', '2026-07-14')
   assert.equal(winter.start.toISOString(), '2026-07-14T22:00:00.000Z')
   assert.equal(clock(winter.start), '18:00')
   // AEDT ends 5 Apr 2026: Fri 3rd is still AEDT, Mon 6th is AEST.
@@ -70,10 +70,10 @@ test('status: open with progress, closed with a countdown to the next open', () 
 })
 
 test('weekend: closed Friday after New York closes through Sunday 17:00 New York, Sydney Monday counts as open', () => {
-  assert.equal(S.weekendClosed(new Date('2026-12-18T22:30:00Z')), true)   // Fri 17:30 NY
-  assert.equal(S.weekendClosed(new Date('2026-12-19T12:00:00Z')), true)   // Saturday
-  assert.equal(S.weekendClosed(new Date('2026-12-20T12:00:00Z')), true)   // Sunday morning NY
-  assert.equal(S.sessionStatus(by('Sydney'), new Date('2026-12-20T21:30:00Z')).open, true) // Monday 08:30 AEDT
+  assert.equal(S.weekendClosed(new Date('2026-12-18T22:30:00Z')), true)
+  assert.equal(S.weekendClosed(new Date('2026-12-19T12:00:00Z')), true)
+  assert.equal(S.weekendClosed(new Date('2026-12-20T12:00:00Z')), true)
+  assert.equal(S.sessionStatus(by('Sydney'), new Date('2026-12-20T21:30:00Z')).open, true)
   assert.equal(S.weekendClosed(new Date('2026-12-20T21:30:00Z')), false)
   assert.equal(S.weekendClosed(new Date('2026-12-16T12:00:00Z')), false)
   // A Friday session never reads as a weekend one

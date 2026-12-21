@@ -58,7 +58,7 @@ async function loadSeries(symbol: string): Promise<Series | null> {
       if (!r.ok) continue
       const data = parseSeries(await r.json())
       if (data) { cache.set(symbol, { at: Date.now(), data }); return data }
-    } catch { /* try the next host */ } finally { clearTimeout(timer) }
+    } catch {  } finally { clearTimeout(timer) }
   }
   return cache.get(symbol)?.data ?? null   // stale beats empty
 }
@@ -78,7 +78,6 @@ export async function fetchSeries(symbol: string): Promise<Series | null> {
 /** Series for one of the tracked pairs, by plain symbol ("EURUSD"). */
 export const fetchPairSeries = (pair: string) => fetchSeries(yahooSymbol(pair))
 
-// ── Period maths ─────────────────────────────────────────────────────────────
 const PERIOD_DAYS: Record<string, number> = { '1D': 1, '1W': 5, '1M': 21, '3M': 63, '6M': 126, '1Y': 252, '5Y': 1260 }
 const FIELDS: Record<Period, string> = {
   '1D': 'day_pct', '1W': 'week_pct', '1M': 'month_pct', '3M': 'quarter_pct',
@@ -127,7 +126,6 @@ function returnsByDay(s: Series, shiftSec: number): Map<number, number> {
   return m
 }
 
-// ── Main assembly ────────────────────────────────────────────────────────────
 type Holding = SectorHolding & { sectors: { name: string } }
 type FxData = {
   sectors: Sector[]; benchmarks: Benchmark[]; holdings: Holding[]
@@ -275,7 +273,7 @@ async function buildFxData(): Promise<FxData> {
     const start = Math.max(0, timeline.length - 252)
     const picks: number[] = []
     for (let i = start; i < timeline.length; i += 5) picks.push(i)
-    if (timeline.length && picks[picks.length - 1] !== timeline.length - 1) picks.push(timeline.length - 1)   // always end on the latest session
+    if (timeline.length && picks[picks.length - 1] !== timeline.length - 1) picks.push(timeline.length - 1)
     for (const i of picks) {
       snapshots[sec.id].push({
         sector_id: sec.id, ytd_pct: strengthAt(code, 'YTD', timeline[i]),

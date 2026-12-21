@@ -7,22 +7,16 @@
   </defs>
   <rect width="64" height="64" rx="12" fill="url(#bg)"/>
 
-  <!-- Wings -->
   <polygon points="32,34 8,26 9,31 14,35 32,38" fill="white"/>
   <polygon points="32,34 56,26 55,31 50,35 32,38" fill="white"/>
 
-  <!-- Body -->
   <ellipse cx="32" cy="43" rx="4" ry="9" fill="white"/>
 
-  <!-- Head -->
   <circle cx="32" cy="21" r="7" fill="white"/>
 
-  <!-- Amber beak -->
   <polygon points="38,19 46,22 38,25" fill="#f59e0b"/>
 
-  <!-- Eye -->
   <circle cx="35.5" cy="19" r="1.5" fill="#0b1220"/>
 
-  <!-- Tail -->
   <polygon points="29,52 26,61 32,57 38,61 35,52" fill="white"/>
 </svg>

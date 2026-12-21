@@ -1,7 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  EagleViewFX — Type System
-// ─────────────────────────────────────────────────────────────────────────────
-
 /**
  * Any object that carries period return values.
  * Used by getPeriodValue() — accepts Sector, SectorHolding, or Benchmark
@@ -12,9 +8,9 @@ export interface HasPeriodValues {
   week_pct:       number | null
   month_pct:      number | null
   quarter_pct:    number | null
-  half_year_pct:  number | null   // 6M
-  year_pct:       number | null   // 1Y
-  five_year_pct:  number | null   // 5Y
+  half_year_pct:  number | null
+  year_pct:       number | null
+  five_year_pct:  number | null
   ytd_pct:        number | null
 }
 
@@ -23,33 +19,31 @@ export interface Sector extends HasPeriodValues {
   name:         string
   stock_count:  number | null
   updated_at:   string
-  // v3.0 ranks
   day_rank:            number | null
   ytd_rank:            number | null
   week_rank:           number | null
   month_rank:          number | null
   quarter_rank:        number | null
-  half_year_rank:      number | null   // 6M
-  year_rank:           number | null   // 1Y
-  five_year_rank:      number | null   // 5Y
+  half_year_rank:      number | null
+  year_rank:           number | null
+  five_year_rank:      number | null
   day_rank_change:     number | null
   ytd_rank_change:     number | null
   week_rank_change:    number | null
   month_rank_change:   number | null
   quarter_rank_change:      number | null
-  half_year_rank_change:    number | null   // 6M
-  year_rank_change:         number | null   // 1Y
-  five_year_rank_change:    number | null   // 5Y
+  half_year_rank_change:    number | null
+  year_rank_change:         number | null
+  five_year_rank_change:    number | null
   // Consecutive sessions the currency's daily strength kept the same sign
   streak:       number | null
-  // v3.0 previous values for momentum delta
   prev_day_pct:     number | null
   prev_week_pct:    number | null
   prev_month_pct:   number | null
   prev_quarter_pct:    number | null
-  prev_half_year_pct:  number | null   // 6M
-  prev_year_pct:       number | null   // 1Y
-  prev_five_year_pct:  number | null   // 5Y
+  prev_half_year_pct:  number | null
+  prev_year_pct:       number | null
+  prev_five_year_pct:  number | null
   prev_ytd_pct:        number | null
   /** 60-session correlation of this currency's strength with each Market Pulse asset (−1 … +1). */
   correlation?:        Record<string, number | null>
@@ -72,7 +66,6 @@ export interface SectorHolding extends HasPeriodValues {
   decimals?:       number
   /** Average daily range over 14 completed sessions, in pips. */
   atr_pips?:       number | null
-  // joined (available in screener)
   sectors?: { name: string }
 }
 
@@ -106,8 +99,6 @@ export const PERIOD_LABELS: Record<Period, string> = {
   '1Y':  '1 Year',
   '5Y':  '5 Years',
 }
-
-// ─── Period helpers ───────────────────────────────────────────────────────────
 
 export function getPeriodValue(s: HasPeriodValues, period: Period): number | null {
   switch (period) {
@@ -162,9 +153,7 @@ export function getMomentumDelta(s: Sector, period: Period, rounded = true): num
   return Math.round((curr - prev) * 10) / 10
 }
 
-// ─── Market Regime ────────────────────────────────────────────────────────────
-
-const RISK_CURRENCIES  = ['AUD', 'CAD']   // commodity / growth-sensitive
+const RISK_CURRENCIES  = ['AUD', 'CAD']
 const HAVEN_CURRENCY   = 'JPY'            // classic funding / safe-haven currency
 const REGIME_MARGIN_PP = 0.3              // spread needed before calling a side
 
@@ -207,8 +196,6 @@ export function formatStreak(streak: number | null | undefined): string {
   if (typeof streak !== 'number' || !Number.isFinite(streak) || streak < 0) return '—'
   return streak > STREAK_DISPLAY_CAP ? `${STREAK_DISPLAY_CAP}+` : String(streak)
 }
-
-// ─── Price formatting ─────────────────────────────────────────────────────────
 
 /** Quote formatting. Pass the symbol for exact FX conventions: 3 decimals for
  *  JPY-quoted pairs, 5 for the rest, grouped 2-decimal levels for market-pulse
@@ -258,7 +245,6 @@ export function pipsFromPct(price: number | null | undefined, pct: number | null
   return (price - price / (1 + pct / 100)) / pip
 }
 
-/** "+42.1 pips" with a true minus sign. */
 export function formatPips(v: number | null | undefined, signed = true): string {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
   const body = signed ? formatSigned(v, Math.abs(v) < 100 ? 1 : 0) : Math.abs(v).toFixed(Math.abs(v) < 100 ? 1 : 0)

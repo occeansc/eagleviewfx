@@ -3,12 +3,12 @@
 import { pipSize, pairDecimals } from './fx-config'
 
 export type Series = {
-  ts: number[]       // bar timestamps, seconds
+  ts: number[]
   high: number[]
   low: number[]
   close: number[]
-  price: number      // latest quote
-  asOf: number       // seconds, last quote time
+  price: number
+  asOf: number
 }
 
 export interface PairStats {
@@ -17,16 +17,16 @@ export interface PairStats {
   decimals:         number
   price:            number
   atr14Pips:        number | null   // Wilder ATR over completed sessions
-  dayRangePips:     number | null   // latest bar high − low
+  dayRangePips:     number | null
   dayRangeOfAtr:    number | null   // dayRangePips / atr14Pips × 100
   range1mPips:      number | null   // highest high − lowest low over the last 21 sessions
-  vol20d:           number | null   // annualised realised volatility, %
+  vol20d:           number | null
   ma20DistPct:      number | null   // price vs 20D / 50D / 200D simple average, %
   ma50DistPct:      number | null
   ma200DistPct:     number | null
   high52:           number | null
   low52:            number | null
-  rangePos52:       number | null   // 0 at the 52W low … 100 at the 52W high
+  rangePos52:       number | null
   asOf:             string
 }
 
@@ -35,7 +35,7 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 /** Wilder ATR over completed sessions. The latest bar is the live/most recent
  *  session and is excluded so a half-finished day cannot understate volatility. */
 export function wilderAtr(high: number[], low: number[], close: number[], period = 14): number | null {
-  const n = close.length - 1                       // completed bars: 0 … n-1
+  const n = close.length - 1
   if (n < period + 1 || high.length !== close.length || low.length !== close.length) return null
   const tr: number[] = []
   for (let i = 1; i < n; i++) {

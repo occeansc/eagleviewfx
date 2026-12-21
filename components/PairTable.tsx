@@ -49,7 +49,6 @@ export default function PairTable({ rows, period, onSelect, lead, empty }: Props
   if (rows.length === 0) return <>{empty}</>
   return (
     <>
-      {/* Tablet / desktop */}
       <div className="hidden sm:block overflow-x-auto">
         <div style={{ minWidth: '1000px' }}>
           <div className={`grid ${DESKTOP_COLS} gap-x-2 text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 px-4 py-3 bg-slate-50/70 dark:bg-white/5 border-b border-slate-100 dark:border-white/10`}>
@@ -108,7 +107,6 @@ export default function PairTable({ rows, period, onSelect, lead, empty }: Props
         </div>
       </div>
 
-      {/* Phone */}
       <div className="sm:hidden">
         <div className={`grid ${MOBILE_COLS} gap-x-2 text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 px-3 py-2.5 bg-slate-50/70 dark:bg-white/5 border-b border-slate-100 dark:border-white/10`}>
           <span />

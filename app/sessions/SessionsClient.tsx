@@ -10,7 +10,7 @@ import { dayKey, type CalendarEvent } from '@/lib/calendar'
 // Every time on this page is New York time (EST or EDT). The session windows follow each
 // market's own clock, so London and Sydney shift against New York whenever their clocks change.
 const TZ = 'America/New_York'
-const OVERLAPS: [number, number][] = [[0, 1], [1, 2], [2, 3]]   // Sydney·Tokyo, Tokyo·London, London·New York
+const OVERLAPS: [number, number][] = [[0, 1], [1, 2], [2, 3]]
 
 const cardStyle = { background: 'var(--bg-surface-1)', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-glass)' }
 

@@ -55,7 +55,6 @@ function tierOf(rank: number): 'xl' | 'lg' {
   return rank <= 2 ? 'xl' : 'lg'
 }
 
-/* ── Helpers ─────────────────────────────────────────────────── */
 function periodRank(s: Sector, p: Period): number {
   if (p === '1D') return s.day_rank      ?? 999
   if (p === '1W') return s.week_rank     ?? 999
@@ -77,7 +76,6 @@ function legendEnd(period: Period): string {
   return `${v >= 10 ? Math.round(v) : v.toFixed(1)}%`
 }
 
-/* ── Component ───────────────────────────────────────────────── */
 export default function HeatmapClient({ sectors, benchmarks }: Props) {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
@@ -94,11 +92,9 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
   return (
     <div className="min-h-dvh">
 
-      {/* ── Sticky header ── */}
       <div className="sticky top-0 z-20 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-white/20 pl-4 pr-14 sm:pr-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] shadow-[0_4px_16px_rgba(0,0,0,0.02)]">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
 
-          {/* Period pills — scroll-safe on narrow screens */}
           <div className="period-bar shrink-0" style={{ maxWidth: '100%' }}>
             <div className="period-control">
               <div className="period-control-inner">
@@ -115,7 +111,6 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
             </div>
           </div>
 
-          {/* Summary stats */}
           <div className="flex items-center gap-3 text-[11px] bg-slate-50 dark:bg-white/5 px-3 py-1.5 rounded-xl border border-slate-100/80 dark:border-white/10">
             <span className="font-bold text-emerald-600 dark:text-emerald-400">{up}↑</span>
             <span className="font-bold text-rose-500 dark:text-rose-400">{sorted.length - up}↓</span>
@@ -123,7 +118,6 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
         </div>
       </div>
 
-      {/* ── Treemap grid ── */}
       <div className="p-2 sm:p-3 max-w-7xl mx-auto pt-4 sm:pt-6">
         <div
           className="grid grid-cols-2 md:grid-cols-4 gap-1.5 sm:gap-2"
@@ -156,7 +150,6 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
 
                 <div className="absolute inset-0 p-3 sm:p-4 flex flex-col justify-between z-10">
 
-                  {/* Top row: rank + badge */}
                   <div className="flex items-start justify-between gap-1">
                     <span
                       className="text-[10px] font-bold px-1.5 py-[3px] rounded-md leading-none"
@@ -167,7 +160,6 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
 
                   </div>
 
-                  {/* Return % + currency */}
                   <div className="flex-1 flex flex-col justify-center mt-1">
                     <div
                       className={`font-bold tracking-tight leading-none tabular-nums ${
@@ -187,7 +179,6 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
                     </div>
                   </div>
 
-                  {/* Strongest / weakest cross */}
                   {best && (
                     <div className={`${isXL ? 'flex' : 'hidden md:flex'} flex-col gap-0.5 mt-auto pt-2 text-[9px] font-semibold tabular-nums`} style={{ color: p.label }}>
                       <span>Strongest vs {best.vs} {fmt(best.pct)}</span>
@@ -200,7 +191,6 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
           })}
         </div>
 
-        {/* Colour scale legend */}
         <div className="mt-8 flex items-center justify-center gap-3 text-[10px] font-bold tracking-wide text-slate-400 dark:text-slate-500 uppercase">
           <span>−{legendEnd(period)}</span>
           <div className="flex rounded-md overflow-hidden gap-px border border-slate-200/60 dark:border-white/20 shadow-sm">

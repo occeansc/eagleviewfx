@@ -7,7 +7,7 @@ export const CALENDAR_CURRENCIES = ['AUD', 'CAD', 'EUR', 'GBP', 'JPY', 'USD'] as
 
 export interface CalendarEvent {
   id:       string
-  ts:       number            // epoch ms
+  ts:       number
   currency: string
   title:    string
   forecast: string | null
