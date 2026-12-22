@@ -180,7 +180,7 @@ export default function Nav() {
         </div>
       </nav>
 
-      <nav className="nav-glass-mobile sm:hidden fixed bottom-0 inset-x-0 z-50 flex pb-[env(safe-area-inset-bottom,4px)]">
+      <nav className="nav-glass-mobile sm:hidden fixed bottom-0 inset-x-0 z-50 flex pb-1">
         {TABS.map(({ href, label, Icon }) => {
           const active = path === href
           return (
