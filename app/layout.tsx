@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="antialiased font-sans pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-0 min-h-dvh">
+      <body className="antialiased font-sans pb-20 sm:pb-0 min-h-dvh">
         <ThemeProvider>
           <Nav />
           {children}
